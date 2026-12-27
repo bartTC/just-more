@@ -3,7 +3,9 @@
 Turn a [just](https://just.systems/) recipe into a menu of nested commands
 with grouped help and tab completion for Fish and Zsh.
 
-![The expanded listing shows regular recipes, all docs and deploy commands, and tools. The docs menu shows short descriptions, followed by detailed help for build pdf and the result of running it.](https://raw.githubusercontent.com/bartTC/just-more/main/.github/just-more.png)
+![just-more --overview](https://raw.githubusercontent.com/bartTC/just-more/main/.github/just-more-overview.png)
+
+![just-more --expanded](https://raw.githubusercontent.com/bartTC/just-more/main/.github/just-more.png)
 
 ## Installation
 
@@ -229,8 +231,12 @@ directory before editing the Justfile.
 | Preview | What you see |
 | --- | --- |
 | `just-more --expanded` (default) | Full commands grouped by menu, with arguments and short descriptions. |
-| `just-more --overview` | Only top-level recipes, menus and modules with their summaries. |
+| `just-more --overview` | Top-level summaries with command counts for menus and modules. |
 | `just-more --tree` | A compact tree of command paths and arguments. |
+
+The compact overview counts each runnable command once,
+including nested commands. For example, `docs check` and `docs check links`
+both count. Group headings are excluded.
 
 The default is `[script("just-more")]`, equivalent to
 `[script("just-more", "--expanded")]`. For a shorter listing, change only

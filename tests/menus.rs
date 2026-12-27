@@ -70,6 +70,20 @@ fn plain_recipes_and_nested_menus_share_the_example() {
 }
 
 #[test]
+fn overview_aligns_command_counts_only_for_menus() {
+    let overview = just(&["default", "--overview"]);
+    assert!(overview.contains("  just docs    4 commands       Build and check the manual."));
+    assert!(overview.contains("  just deploy  3 commands       Preview a deployment."));
+    assert_eq!(overview.matches(" commands ").count(), 2);
+    assert!(
+        overview.contains("  just completions <fish|zsh>   Print or install shell completions.")
+    );
+    for args in [&[][..], &["help"], &["docs"], &["default", "help", "Menus"]] {
+        assert!(!just(args).contains("4 commands"));
+    }
+}
+
+#[test]
 fn cli_identifies_itself() {
     let version = Command::new(BIN).arg("--version").output().unwrap();
     assert_eq!(

@@ -7,6 +7,11 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `--overview` shows how many commands each menu and module contains,
+  including nested commands.
+
 ## [0.2.0] - 2026-12-27
 
 ### Fixed

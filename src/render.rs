@@ -168,20 +168,33 @@ pub fn command_help(menu: &str, name: &str, entry: &Entry, error: Option<&str>) 
     c.print_help(&out, error);
 }
 
+/// The count is display text, separate from the arguments a user can type.
+struct Row<'a> {
+    name: &'a str,
+    entry: &'a Entry,
+    width: usize,
+    count: String,
+}
+
+impl<'a> Row<'a> {
+    fn new((name, entry): (&'a String, &'a Entry)) -> Self {
+        let usage = entry.usage();
+        Self {
+            name,
+            entry,
+            width: name.width() + usize::from(!usage.is_empty()) + usage.width(),
+            count: String::new(),
+        }
+    }
+}
+
 /// Keep the invocation prefix separate so help can color it and measure
 /// all command labels together, even across nested modules.
 struct Section<'a> {
     title: String,
     group: &'a str,
     base: String,
-    commands: Vec<(&'a String, &'a Entry)>,
-}
-
-impl Section<'_> {
-    fn label_width(&self, name: &str, entry: &Entry) -> usize {
-        let usage = entry.usage();
-        self.base.width() + name.width() + usize::from(!usage.is_empty()) + usage.width()
-    }
+    commands: Vec<Row<'a>>,
 }
 
 /// Expand public menus in catalog order. Keep the module path in each
@@ -207,11 +220,11 @@ fn expand<'a>(catalog: &'a Catalog, path: &str, sections: &mut Vec<Section<'a>>)
                             title: if i == 0 { title.clone() } else { String::new() },
                             group,
                             base: format!("    just {full} "),
-                            commands: commands.iter().collect(),
+                            commands: commands.iter().map(Row::new).collect(),
                         });
                     }
                 }
-                _ => plain.commands.push((name, entry)),
+                _ => plain.commands.push(Row::new((name, entry))),
             }
         }
         if !plain.commands.is_empty() {
@@ -227,22 +240,48 @@ pub fn expanded(catalog: &Catalog) {
     listing("default", &sections, None, "");
 }
 
-/// Print grouped help for an overview, a menu or a selected branch.
+fn sections<'a>(name: &str, menu: &'a Menu) -> Vec<Section<'a>> {
+    menu.iter()
+        .map(|(heading, entries)| Section {
+            title: heading.clone(),
+            group: "",
+            base: format!("  {} ", prefix(name)),
+            commands: entries.iter().map(Row::new).collect(),
+        })
+        .collect()
+}
+
+/// Align counts across menu and module rows without widening the gap for
+/// long ordinary recipes. The shared prefix has the same width on every row.
+pub fn overview(catalog: &Catalog) {
+    let mut sections = sections("default", &catalog.overview);
+    let mut counts = Vec::new();
+    let mut column = 0;
+    for row in sections.iter_mut().flat_map(|s| &mut s.commands) {
+        if let Some(n) = catalog
+            .branches
+            .get(row.name)
+            .and_then(Branch::command_count)
+        {
+            column = column.max(row.width + 2 + n.to_string().len());
+            counts.push((row, n));
+        }
+    }
+    for (row, n) in counts {
+        let unit = if n == 1 { "command" } else { "commands" };
+        row.count = format!("{n:>pad$} {unit}", pad = column - row.width);
+        row.width += row.count.len();
+    }
+    listing("default", &sections, None, "");
+}
+
+/// Print grouped help for a menu or a selected branch.
 ///
 /// A runnable branch gets its detailed description and an optional command
 /// hint. Stack descriptions below labels when fewer than 40 columns remain
 /// beside the widest label. A diagnostic sends the entire listing to stderr.
 pub fn help(name: &str, menu: &Menu, error: Option<&str>, branch: &str) {
-    let sections = menu
-        .iter()
-        .map(|(heading, entries)| Section {
-            title: heading.clone(),
-            group: "",
-            base: format!("  {} ", prefix(name)),
-            commands: entries.iter().collect(),
-        })
-        .collect::<Vec<_>>();
-    listing(name, &sections, error, branch);
+    listing(name, &sections(name, menu), error, branch);
 }
 
 fn listing(name: &str, sections: &[Section], error: Option<&str>, branch: &str) {
@@ -257,7 +296,7 @@ fn listing(name: &str, sections: &[Section], error: Option<&str>, branch: &str) 
     };
     let hint = if sections
         .iter()
-        .any(|s| s.commands.iter().any(|(name, _)| *name == branch))
+        .any(|s| s.commands.iter().any(|row| row.name == branch))
     {
         " [command] [arguments]"
     } else {
@@ -280,7 +319,7 @@ fn listing(name: &str, sections: &[Section], error: Option<&str>, branch: &str) 
             section
                 .commands
                 .iter()
-                .map(|(name, entry)| section.label_width(name, entry))
+                .map(|row| section.base.width() + row.width)
         })
         .max()
         .unwrap_or(0)
@@ -305,18 +344,26 @@ fn listing(name: &str, sections: &[Section], error: Option<&str>, branch: &str) 
             }
             c.header(&mut out, &[("1", "  "), ("1", section.group)]);
         }
-        for &(command, entry) in &section.commands {
-            let mut used = section.label_width(command, entry);
+        for row in &section.commands {
+            let (command, entry) = (row.name, row.entry);
+            let mut used = base.width() + row.width;
             if used > c.width {
                 let usage = format!(" {}", entry.usage());
                 c.header(
                     &mut out,
                     &[(c.grey, base), ("1;36", command), ("1;33", &usage)],
                 );
+                if !row.count.is_empty() {
+                    c.header(
+                        &mut out,
+                        &[(c.grey, "    "), (c.grey, row.count.trim_start())],
+                    );
+                }
                 used = 0;
             } else {
                 out += &c.paint(c.grey, base);
                 out += &c.label(command, entry);
+                out += &c.paint(c.grey, &row.count);
                 if stacked {
                     out.push('\n');
                     used = 0;

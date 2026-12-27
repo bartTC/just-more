@@ -49,6 +49,15 @@ _render:
     );
     assert!(expanded.contains("just api v2 docs build pdf"));
     assert!(expanded.contains("just other docs build pdf"));
+    let overview = stdout(
+        Command::new(support::BIN)
+            .current_dir(root)
+            .arg("--overview")
+            .env("COLUMNS", "112")
+            .env("NO_COLOR", "1"),
+    );
+    assert!(overview.contains("just api    1 command\n"), "{overview}");
+    assert!(overview.contains("just other  1 command\n"), "{overview}");
     let run = |args: &[&str]| {
         let mut cmd = just_at(root);
         cmd.env_remove("JUST_MORE_MODULE")
@@ -70,6 +79,24 @@ _render:
     )
     .unwrap();
     assert!(stdout(&mut run(&["build", "pdf", "-h"])).starts_with("just api v2 docs build pdf"));
+}
+
+#[test]
+fn overview_counts_nested_commands_and_wraps_in_narrow_terminals() {
+    let overview = |width: &str| {
+        stdout(
+            just_at(PROJECT)
+                .args(["default", "--overview"])
+                .env("COLUMNS", width),
+        )
+    };
+    assert!(overview("80").contains("just cloud  8 commands"));
+    let narrow = overview("18");
+    assert!(narrow.lines().all(|line| line.width() <= 18), "{narrow}");
+    assert!(
+        narrow.contains("  just cloud\n    8 commands\n"),
+        "{narrow}"
+    );
 }
 
 #[test]

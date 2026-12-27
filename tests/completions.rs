@@ -170,6 +170,16 @@ release *args:
     );
     assert!(script.contains("api v2 release production"));
     assert!(!rows.contains("completions\tfish"));
+    let overview = success(
+        Command::new(BIN)
+            .current_dir(path)
+            .env("NO_COLOR", "1")
+            .env("COLUMNS", "112")
+            .arg("--overview")
+            .output()
+            .unwrap(),
+    );
+    assert!(overview.contains("just api  2 commands"), "{overview}");
     let tree = success(
         Command::new(BIN)
             .current_dir(path)

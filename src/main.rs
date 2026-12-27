@@ -254,7 +254,7 @@ impl View {
     fn show(self, catalog: &catalog::Catalog) -> ExitCode {
         match self {
             Self::Expanded => render::expanded(catalog),
-            Self::Overview => render::help("default", &catalog.overview, None, ""),
+            Self::Overview => render::overview(catalog),
             Self::Tree => render::tree(catalog),
         }
         ExitCode::SUCCESS

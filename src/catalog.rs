@@ -128,6 +128,28 @@ pub enum Branch {
     Completions,
 }
 
+impl Branch {
+    /// Count runnable paths, including runnable parents but excluding headings
+    /// and the tree and completion helpers.
+    pub fn command_count(&self) -> Option<usize> {
+        match self {
+            Self::Menu(menu) => Some(menu.values().map(IndexMap::len).sum()),
+            Self::Module(module) => Some(
+                module
+                    .overview
+                    .values()
+                    .flatten()
+                    .map(|(name, _)| match module.branches.get(name) {
+                        Some(branch) => branch.command_count().unwrap_or(0),
+                        None => 1,
+                    })
+                    .sum(),
+            ),
+            Self::Tree | Self::Completions => None,
+        }
+    }
+}
+
 /// Keep a module's ordered overview and the branches reachable by public name.
 ///
 /// Ordinary recipes need only an overview entry. Consumers can walk the same
