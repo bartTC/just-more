@@ -3,9 +3,9 @@
 Turn a [just](https://just.systems/) recipe into a menu of nested commands
 with grouped help and tab completion for Fish and Zsh.
 
-![just-more --overview](https://raw.githubusercontent.com/bartTC/just-more/main/.github/just-more-overview.png)
+![just with the compact overview](https://raw.githubusercontent.com/bartTC/just-more/main/.github/just-more-overview.png)
 
-![just-more --expanded](https://raw.githubusercontent.com/bartTC/just-more/main/.github/just-more.png)
+![just with the expanded listing](https://raw.githubusercontent.com/bartTC/just-more/main/.github/just-more.png)
 
 ## Installation
 
