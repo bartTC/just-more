@@ -1,13 +1,36 @@
 # Changelog
 
-## 0.1.0
+All notable changes to this project are documented here.
 
-- Organize Just recipes into menus with nested commands and short descriptions.
-- Show full commands by default. Choose `--overview` for top-level summaries
-  or `--tree` for a compact command tree.
-- Use `help`, `-h` or `--help` to inspect a group, a branch or one command.
-  Add `long_help` to give a command a more detailed explanation.
-- Complete commands in Fish and Zsh. The optional Fish integration follows
-  changes to the current project's Justfile.
-- Install with `pip install just-more` or `uv tool install just-more` on macOS
-  and Linux, on both x86-64 and ARM64. Requires Just 1.60.0 or later.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project uses [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.2.0] - 2026-12-27
+
+### Fixed
+
+- A missing or unexpected argument now shows the argument name or value
+  and help for the matching command. For example, `just docs check` reports
+  that `<chapter>` is required.
+- An incomplete command such as `just docs build` now lists the available
+  subcommands instead of reporting an unknown command.
+
+## [0.1.0] - 2026-12-27
+
+### Added
+
+- Nested menus for Just recipes with grouped help and short descriptions.
+- Three ways to list commands. The default view shows full commands,
+  `--overview` shows top-level summaries and `--tree` shows a compact tree.
+- Help for groups, branches and individual commands via `help`, `-h` or
+  `--help`. Menu authors can add a detailed description with `long_help`.
+- Fish and Zsh completions. The optional Fish integration follows changes
+  to the current project's Justfile.
+- Prebuilt packages for macOS and Linux on x86-64 and ARM64, installable
+  with `pip` or `uv`. Requires Just 1.60.0 or later.
+
+[Unreleased]: https://github.com/bartTC/just-more/compare/v0.2...HEAD
+[0.2.0]: https://github.com/bartTC/just-more/compare/v0.1...v0.2
+[0.1.0]: https://github.com/bartTC/just-more/releases/tag/v0.1

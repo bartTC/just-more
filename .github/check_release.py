@@ -3,6 +3,7 @@
 import argparse
 import re
 import tomllib
+from datetime import date
 from email.parser import BytesParser
 from pathlib import Path
 from zipfile import ZipFile
@@ -22,15 +23,22 @@ def release_version(tag: str, version: str) -> str:
 
 
 def release_notes(changelog: str, version: str) -> str:
-    """Keep the matching version's Markdown, including any subsections."""
+    """Extract one dated Keep a Changelog entry without the comparison links."""
     sections = re.split(r"^##[ \t]+(.+)$", changelog, flags=re.MULTILINE)
-    entries = [
-        body.strip()
-        for heading, body in zip(sections[1::2], sections[2::2])
-        if heading.strip() == version
-    ]
+    entries = []
+    for heading, body in zip(sections[1::2], sections[2::2]):
+        label, _, released = heading.strip().partition(" - ")
+        if label != f"[{version}]":
+            continue
+        try:
+            if date.fromisoformat(released).isoformat() != released:
+                raise ValueError
+        except ValueError:
+            raise SystemExit(f"Expected '## [{version}] - YYYY-MM-DD' in CHANGELOG.md") from None
+        notes = re.sub(r"^\[(?:Unreleased|\d+\.\d+\.\d+)\]:.*$", "", body, flags=re.MULTILINE)
+        entries.append(notes.strip())
     if len(entries) != 1 or not entries[0]:
-        raise SystemExit(f"Expected one nonempty '## {version}' in CHANGELOG.md")
+        raise SystemExit(f"Expected one nonempty '## [{version}] - YYYY-MM-DD' in CHANGELOG.md")
     return entries[0]
 
 

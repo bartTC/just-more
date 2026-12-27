@@ -13,11 +13,11 @@ your PATH. Then install `just-more` from PyPI.
 ```sh
 pip install just-more
 just-more --version
-# just-more 0.1.0
+# just-more 0.2.0
 ```
 
 If you use [uv](https://docs.astral.sh/uv/), run `uv tool install just-more`
-instead. Version 0.1 includes prebuilt binaries for both ARM64 and x86-64
+instead. The package includes prebuilt binaries for both ARM64 and x86-64
 on macOS and Linux (manylinux). You don't need Rust on these platforms.
 
 See the [changelog](https://github.com/bartTC/just-more/blob/main/CHANGELOG.md)

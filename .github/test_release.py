@@ -19,23 +19,41 @@ class ReleaseTests(unittest.TestCase):
     def test_notes_only_include_the_requested_version(self):
         changelog = """# Changelog
 
-## Unreleased
+## [Unreleased]
 - Not ready.
 
-## 0.1.0
+## [0.2.0] - 2026-12-27
+
+### Fixed
+
+- Clearer errors.
+
+## [0.1.0] - 2026-12-27
 
 ### Added
 
 - First release.
 
-## 0.0.1
-
-- Earlier work.
+[Unreleased]: https://example.org/compare/v0.2...HEAD
+[0.2.0]: https://example.org/compare/v0.1...v0.2
+[0.1.0]: https://example.org/releases/tag/v0.1
 """
+        self.assertEqual(
+            release_notes(changelog, "0.2.0"), "### Fixed\n\n- Clearer errors."
+        )
         self.assertEqual(
             release_notes(changelog, "0.1.0"), "### Added\n\n- First release."
         )
-        for invalid in ("## 0.1.01\nOther", "## 0.1.0\n\n## Older\nOld", changelog * 2):
+
+    def test_invalid_release_entries_are_rejected(self):
+        entry = "## [0.1.0] - 2026-12-27\n"
+        for invalid in (
+            "## [0.1.01] - 2026-12-27\nOther",
+            "## [0.1.0]\nMissing date",
+            "## [0.1.0] - 2026-02-30\nInvalid date",
+            entry + "\n[0.1.0]: https://example.org/releases/tag/v0.1",
+            (entry + "Duplicate\n") * 2,
+        ):
             with self.assertRaises(SystemExit):
                 release_notes(invalid, "0.1.0")
 
