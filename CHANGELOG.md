@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-27
+
 ### Added
 
 - `--overview` shows how many commands each menu and module contains,
@@ -36,6 +38,7 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - Prebuilt packages for macOS and Linux on x86-64 and ARM64, installable
   with `pip` or `uv`. Requires Just 1.60.0 or later.
 
-[Unreleased]: https://github.com/bartTC/just-more/compare/v0.2...HEAD
+[Unreleased]: https://github.com/bartTC/just-more/compare/v0.3...HEAD
+[0.3.0]: https://github.com/bartTC/just-more/compare/v0.2...v0.3
 [0.2.0]: https://github.com/bartTC/just-more/compare/v0.1...v0.2
 [0.1.0]: https://github.com/bartTC/just-more/releases/tag/v0.1
