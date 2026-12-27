@@ -1,0 +1,57 @@
+name: Wheels
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wheels-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  wheel:
+    name: Build and verify ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        with:
+          tool: just@1.60.0
+      - name: Build native wheel
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          command: build
+          maturin-version: v1.17.1
+          manylinux: auto
+          args: --release --locked --out dist
+      - name: Install and exercise the packaged executable
+        run: |
+          python3 -m venv "$RUNNER_TEMP/verify"
+          source "$RUNNER_TEMP/verify/bin/activate"
+          python -m pip install --no-index dist/*.whl
+          version=$(python -c 'from importlib.metadata import version; print(version("just-more"))')
+          test "$(just-more --version)" = "just-more $version"
+          cd example
+          just-more --tree | grep -F 'just links'
+          just docs build -h
+          test "$(just docs build pdf)" = "Rendering pdf"
+      - name: Save tested wheel
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: just-more-${{ matrix.os }}-${{ runner.arch }}
+          path: dist/*.whl
+          if-no-files-found: error
+          retention-days: 7

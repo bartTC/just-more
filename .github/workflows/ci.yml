@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        with:
+          tool: just@1.60.0
+      - name: Install Linux test dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fish zsh util-linux
+          rustup component add clippy rustfmt llvm-tools-preview
+      - name: Install Fish on macOS
+        if: runner.os == 'macOS'
+        run: brew list fish >/dev/null 2>&1 || brew install fish
+      - name: Check shell availability
+        run: |
+          fish --version
+          zsh --version
+          command -v script
+      - name: Check release validation and changelog extraction
+        if: runner.os == 'Linux'
+        run: python3 -B .github/test_release.py
+      - name: Check formatting and Clippy
+        if: runner.os == 'Linux'
+        run: just lint
+      - name: Install cargo-llvm-cov
+        if: runner.os == 'Linux'
+        uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        with:
+          tool: cargo-llvm-cov@0.9.4
+      - name: Run tests with full line and function coverage
+        if: runner.os == 'Linux'
+        run: just coverage
+      - name: Run tests on macOS
+        if: runner.os == 'macOS'
+        run: just test

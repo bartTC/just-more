@@ -1,0 +1,16 @@
+[default]
+[positional-arguments]
+[script("just-more")]
+default *args:
+    [Services.cloud]
+    recipe = "cloud"
+    help = "Manage cloud releases."
+
+help:
+    @just default --tree
+
+[positional-arguments]
+completions *args:
+    @just default --completions "$@"
+
+import "Justfile.cloud"

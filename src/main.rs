@@ -1,0 +1,282 @@
+//! Read a TOML menu from a just script recipe and dispatch the selected command.
+//!
+//! `just` supplies the menu as a temporary file followed by the user's arguments.
+//! Dispatch needs only that file. The top-level overview, tree and completions
+//! also consult the Justfile so they can include ordinary recipes and modules.
+
+mod catalog;
+mod completion;
+mod render;
+
+use catalog::Recipes;
+use indexmap::IndexMap;
+use regex::Regex;
+use serde::Deserialize;
+use std::os::unix::process::CommandExt;
+use std::path::Path;
+use std::process::{Command, ExitCode};
+use std::{env, fs, io};
+
+/// Carry failures from parsing, discovery and process launch to the CLI.
+///
+/// The caller prints the underlying diagnostic once. Usage errors have their
+/// own help output and travel through the success path as an exit code.
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+/// Group commands by heading in the order they appear in the menu.
+///
+/// Headings organize help. Command lookup spans all groups, so names should
+/// be unique across the menu even when their headings differ.
+type Menu = IndexMap<String, IndexMap<String, Entry>>;
+
+/// Recognize help requests anywhere in a menu invocation.
+///
+/// Completion offers the same command paths after each spelling.
+const HELP: [&str; 3] = ["help", "-h", "--help"];
+
+/// Describe a command under its public menu name.
+///
+/// The enclosing map supplies the name users type. The `recipe` string can
+/// point to a private helper and supply fixed arguments. Only the arguments
+/// users provide count toward the limits described by `args` and `flags`.
+#[derive(Default, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+struct Entry {
+    recipe: String,
+    help: String,
+    #[serde(default)]
+    long_help: String,
+    #[serde(default)]
+    args: String,
+    #[serde(default)]
+    flags: Vec<String>,
+    #[serde(default)]
+    shorthand: String,
+}
+
+impl Entry {
+    /// Choose the text for a listing or a specific help request.
+    ///
+    /// A runnable parent can show its full explanation alongside short summaries
+    /// of its children. Blank detailed text falls back to the short description.
+    fn description(&self, detailed: bool) -> &str {
+        let detail = self.long_help.trim();
+        if detailed && !detail.is_empty() {
+            detail
+        } else {
+            self.help.trim()
+        }
+    }
+
+    /// Format the part of the invocation that follows the command name.
+    ///
+    /// Each suggested flag appears as an optional word before the positional
+    /// syntax. A command with neither leaves no trailing space in its label.
+    fn usage(&self) -> String {
+        self.flags
+            .iter()
+            .map(|f| format!("[{f}]"))
+            .chain(std::iter::once(self.args.clone()))
+            .collect::<Vec<_>>()
+            .join(" ")
+            .trim_end()
+            .to_owned()
+    }
+
+    /// Reject argument counts that could leave a recipe short or start another.
+    ///
+    /// Slots beginning with `<` are required. Each flag adds one optional slot
+    /// and an ellipsis removes the upper bound. The target recipe validates
+    /// the actual values.
+    fn accepts(&self, count: usize) -> bool {
+        let slots = self.args.split_whitespace();
+        let required = slots.clone().filter(|s| s.starts_with('<')).count();
+        count >= required
+            && (self.args.contains("...") || count <= slots.count() + self.flags.len())
+    }
+}
+
+/// Narrow grouped help to a command path with descendants.
+///
+/// Match whole words across all groups and keep the parent if it is runnable.
+/// An empty path or one without descendants leaves the menu intact and returns
+/// `false` so the caller can still look up a leaf or group.
+fn filter_branch(menu: &mut Menu, path: &[String]) -> bool {
+    let matches = |name: &str| name.split_whitespace().take(path.len()).eq(path);
+    if path.is_empty()
+        || !menu
+            .values()
+            .flatten()
+            .any(|(name, _)| matches(name) && name.split_whitespace().count() > path.len())
+    {
+        return false;
+    }
+    menu.retain(|_, entries| {
+        entries.retain(|name, _| matches(name));
+        !entries.is_empty()
+    });
+    true
+}
+
+/// Pair a matched menu entry with the user arguments to forward to its recipe.
+///
+/// The name comes from the menu even for a shorthand match. In that case the
+/// matching word itself is a recipe argument and stays in `rest`.
+struct Selection<'a> {
+    name: &'a str,
+    entry: &'a Entry,
+    rest: &'a [String],
+}
+
+/// Find the longest command at the start of the invocation.
+///
+/// A literal path takes precedence over a single argument matching a shorthand
+/// in full. An invalid pattern fails lookup when examined. Argument counts are
+/// checked later so help works even when required values are missing.
+fn match_command<'a>(menu: &'a Menu, args: &'a [String]) -> Result<Option<Selection<'a>>> {
+    let mut matched = None;
+    let mut length = 0;
+    for (name, entry) in menu.values().flatten() {
+        let words = name.split_whitespace();
+        let size = words.clone().count();
+        if size > length && words.eq(args.iter().take(size)) {
+            matched = Some((name.as_str(), entry));
+            length = size;
+        } else if matched.is_none()
+            && !entry.shorthand.is_empty()
+            && args.len() == 1
+            && Regex::new(&format!(r"\A(?:{})\z", entry.shorthand))?.is_match(&args[0])
+        {
+            matched = Some((name.as_str(), entry));
+        }
+    }
+    Ok(matched.map(|(name, entry)| Selection {
+        name,
+        entry,
+        rest: &args[length..],
+    }))
+}
+
+/// Assemble the argument vector for `just` after validating the best match.
+///
+/// An unknown command or wrong argument count yields no target. Only the
+/// configured recipe undergoes shell-style splitting, which can fail on bad
+/// quoting. User arguments retain their original boundaries.
+fn resolve(menu: &Menu, args: &[String]) -> Result<Option<Vec<String>>> {
+    let Some(Selection { entry, rest, .. }) = match_command(menu, args)? else {
+        return Ok(None);
+    };
+    if !entry.accepts(rest.len()) {
+        return Ok(None);
+    }
+    let mut target = shlex::split(&entry.recipe).ok_or("Invalid recipe quoting")?;
+    target.extend_from_slice(rest);
+    Ok(Some(target))
+}
+
+/// Show the menu or the most specific help available for a topic.
+///
+/// Branches take priority over individual commands so a runnable parent can
+/// list its children. Group names are a case-insensitive fallback. An unknown
+/// topic prints the full menu with a diagnostic and sets exit status 2.
+fn show_help(name: &str, mut menu: Menu, path: &[String]) -> Result<ExitCode> {
+    let topic = path.join(" ");
+    if path.is_empty() || filter_branch(&mut menu, path) {
+        render::help(name, &menu, None, &topic);
+    } else if let Some(selected) = match_command(&menu, path)? {
+        render::command_help(name, selected.name, selected.entry);
+    } else {
+        let key = topic.to_lowercase();
+        if !menu.keys().any(|h| h.to_lowercase() == key) {
+            let error = format!("Unknown command or group \"{topic}\".");
+            render::help(name, &menu, Some(&error), "");
+            return Ok(ExitCode::from(2));
+        }
+        menu.retain(|h, _| h.to_lowercase() == key);
+        render::help(name, &menu, None, "");
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Resolve the command prefix only for help and diagnostics. An explicit
+/// module_path() export disambiguates modules with identical menu bodies.
+fn help_name(name: &str, menu: &Menu) -> String {
+    let path = env::var("JUST_MORE_MODULE")
+        .map(|path| path.replace("::", " "))
+        .ok()
+        .or_else(|| Recipes::dump().ok()?.menu_path(name, menu))
+        .unwrap_or_default();
+    format!("{path} {name}").trim_start().to_owned()
+}
+
+/// Handle standalone options or interpret the script file supplied by `just`.
+///
+/// The script's filename identifies the menu. The `default` menu also exposes
+/// project-wide views. A successful dispatch replaces this process with `just`
+/// so the calling shell observes the recipe's exit status and signals directly.
+fn run() -> Result<ExitCode> {
+    let mut argv = env::args().skip(1);
+    let Some(path) = argv.next().filter(|arg| !HELP.contains(&arg.as_str())) else {
+        println!("just-more <recipe-file> [command] [arguments...]");
+        println!("just-more --tree");
+        println!("just-more --completions <fish|zsh>");
+        println!("Use [script(\"just-more\")] on a just recipe containing a TOML menu.");
+        return Ok(ExitCode::SUCCESS);
+    };
+    if path == "--version" || path == "-V" {
+        println!("just-more {}", env!("CARGO_PKG_VERSION"));
+        return Ok(ExitCode::SUCCESS);
+    }
+    let mut args: Vec<_> = argv.collect();
+    if path == "--fish-data" && args.is_empty() {
+        let recipes = serde_json::from_reader(io::stdin().lock())?;
+        completion::fish_data(&recipes)?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    if path == "--tree" {
+        render::tree(&Recipes::dump()?.catalog(None)?);
+        return Ok(ExitCode::SUCCESS);
+    }
+    if path == "--completions" {
+        return completion::dispatch(None, &args);
+    }
+    let name = Path::new(&path)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or("Missing recipe name")?;
+    let menu: Menu = toml::from_str(&fs::read_to_string(&path)?)?;
+    let first = args.first().map(String::as_str);
+    if name == "default" && first == Some("--completions") {
+        return completion::dispatch(Some(menu), &args[1..]);
+    }
+    if name == "default" && args == ["--tree"] {
+        render::tree(&Recipes::dump()?.catalog(Some(menu))?);
+        return Ok(ExitCode::SUCCESS);
+    }
+    let is_help = |arg: &String| HELP.contains(&arg.as_str());
+    if args.is_empty() || args.iter().any(is_help) {
+        args.retain(|arg| !is_help(arg));
+        if name == "default" {
+            let overview = Recipes::dump()?.catalog(Some(menu))?.overview;
+            return show_help(name, overview, &args);
+        }
+        return show_help(&help_name(name, &menu), menu, &args);
+    }
+    if let Some(target) = resolve(&menu, &args)? {
+        return Err(Command::new("just").arg("--").args(target).exec().into());
+    }
+    let error = format!("Unknown command or arguments: {}", args.join(" "));
+    render::help(&help_name(name, &menu), &menu, Some(&error), "");
+    Ok(ExitCode::from(2))
+}
+
+/// Report operational failures on standard error and exit with status 1.
+///
+/// Preserve explicit exit codes from the CLI, including status 2 for usage
+/// errors whose diagnostics already include the relevant help.
+fn main() -> ExitCode {
+    run().unwrap_or_else(|err| {
+        eprintln!("{err}");
+        ExitCode::FAILURE
+    })
+}

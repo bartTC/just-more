@@ -1,0 +1,340 @@
+# just-more
+
+Turn a [just](https://just.systems/) recipe into a menu of nested commands
+with grouped help and tab completion for Fish and Zsh.
+
+![The overview lists regular recipes first, followed by menus and tools. The docs menu shows short descriptions, followed by detailed help for build pdf and the result of running it.](https://raw.githubusercontent.com/bartTC/just-more/main/.github/just-more.png)
+
+## Installation
+
+Install [just](https://just.systems/) 1.60.0 or later and make sure it is on
+your PATH. Then install `just-more` from PyPI.
+
+```sh
+pip install just-more
+just-more --version
+# just-more 0.1.0
+```
+
+If you use [uv](https://docs.astral.sh/uv/), run `uv tool install just-more`
+instead. Version 0.1 includes prebuilt binaries for both ARM64 and x86-64
+on macOS and Linux (manylinux). You don't need Rust on these platforms.
+
+See the [changelog](https://github.com/bartTC/just-more/blob/main/CHANGELOG.md)
+for release notes.
+
+## Usage
+
+### What the example contains
+
+Save the [example Justfile](https://raw.githubusercontent.com/bartTC/just-more/main/example/Justfile) as `Justfile` in an empty
+directory and run `just help` there. The ordinary recipes appear first.
+Under **Menus**, `docs` and `deploy` each have their own subcommands.
+The example only prints what it would do.
+
+```text
+just
+├── just build  Compile the project.
+├── just clean  Remove build artifacts.
+├── just links  Check the project links.
+├── just test  Run the tests.
+└── Menus
+    ├── just docs
+    │   ├── Build
+    │   │   ├── build html
+    │   │   └── build pdf
+    │   └── Checks
+    │       ├── check <chapter>
+    │       └── check links
+    └── just deploy
+        └── Environments
+            ├── staging
+            └── production
+                ├── prepare
+                └── publish
+```
+
+`just links` and `just docs check links` are independent commands. The first
+is a regular recipe and the second belongs to the manual. Run
+`just deploy production -h` to see only the two production commands.
+
+### Start with ordinary recipes
+
+You can adopt `just-more` one menu at a time. Leave existing recipes in
+place. The following three blocks go in the same Justfile. With these
+blocks alone, typing `just` runs the first recipe, `build`.
+
+```just
+# Compile the project.
+build:
+    @echo "Building project"
+
+# Run the tests.
+test:
+    @echo "Running tests"
+
+# Remove build artifacts.
+clean:
+    @echo "Cleaning project"
+
+# Check the project links.
+links:
+    @echo "Checking project links"
+```
+
+`just links` runs the shell command directly. Its comment supplies the
+description in both `just --list` and the `just-more` overview.
+
+### Add a menu
+
+```just
+# Build and check the manual.
+[positional-arguments]
+[script("just-more")]
+docs *args:
+    [Build."build html"]
+    recipe = "_render html"
+    help = "Build the HTML manual."
+
+    [Build."build pdf"]
+    recipe = "_render pdf"
+    help = "Build the PDF manual."
+    long_help = """
+    Build a single PDF of the manual for offline reading or printing.
+
+    To check for broken links first, run `just docs check links`.
+    """
+
+    [Checks.check]
+    recipe = "_check"
+    args = "<chapter>"
+    help = "Check a chapter by name."
+
+    [Checks."check links"]
+    recipe = "_links"
+    help = "Check all links in the manual."
+
+# A leading `_` hides the recipe from `just --list`.
+# You can still run `just _render pdf` directly.
+_render format:
+    @echo "Rendering {{format}}"
+
+[positional-arguments]
+_check chapter:
+    @printf 'Checking %s\n' "$1"
+
+_links:
+    @echo "Checking links"
+```
+
+Follow `just docs build pdf` through the example.
+
+1. **Enter the menu.** `docs *args:` accepts zero or more arguments.
+   `[script("just-more")]` tells `just` to write the recipe body to a temporary
+   file and pass its path to `just-more`. With `[positional-arguments]`, the
+   words `build` and `pdf` follow the path as separate arguments.
+2. **Find the command.** In `[Build."build pdf"]`, `Build` is the group heading
+   and `"build pdf"` is the command you type. The heading can change without
+   changing the command.
+3. **Run the recipe.** `recipe = "_render pdf"` tells `just-more` to run
+   `just -- _render pdf`. The `_render` recipe receives `pdf` as its `format`
+   parameter and prints `Rendering pdf`. Menu entries can call both private
+   and public recipes.
+
+With no arguments, `just docs` lists the groups. Inside a menu, `help`,
+`-h` and `--help` work before or after a command path at any depth.
+These calls show the same PDF description without running the recipe.
+
+```sh
+just docs help build pdf
+just docs build pdf -h
+just docs build pdf --help
+```
+
+### Extend one branch
+
+Add this second menu anywhere in the Justfile. Only `production` has
+subcommands. `just deploy staging` runs immediately.
+
+```just
+# Preview a deployment.
+[positional-arguments]
+[script("just-more")]
+deploy *args:
+    [Environments.staging]
+    recipe = "_deploy 'Deploying to staging'"
+    help = "Deploy to staging."
+
+    [Environments."production prepare"]
+    recipe = "_deploy 'Preparing production'"
+    help = "Prepare the production release."
+
+    [Environments."production publish"]
+    recipe = "_deploy 'Publishing to production'"
+    help = "Publish the production release."
+
+[positional-arguments]
+_deploy action:
+    @echo "$1"
+```
+
+### Keep an existing default or choose what bare `just` shows
+
+Run `just-more --tree` in the project directory to inspect the whole tree
+without changing any recipes. If your project already defines `default`,
+`help` or `completions`, you can keep them and use the CLI directly.
+
+To get the overview in the screenshot, put this block at the top of a
+Justfile that has no `default`, `help` or `completions` recipes yet.
+
+```just
+[default]
+[private]
+[positional-arguments]
+[script("just-more")]
+default *args:
+    [Menus.docs]
+    recipe = "docs"
+    help = "Build and check the manual."
+
+help:
+    @just default --tree
+
+[positional-arguments]
+completions *args:
+    @just default --completions "$@"
+```
+
+- **`just`** runs the recipe marked `[default]` and lists the top-level
+  commands with descriptions.
+- **`just help`** expands the menus and modules into the tree shown above.
+  To show that tree when you type `just`, move `[default]` from the private
+  `default *args:` recipe to the line above `help:`.
+- **`just --list`** uses Just's own listing of public recipes and modules.
+
+The recipe named `default` lets you choose headings and descriptions.
+`[Menus.docs]` explicitly places `docs` under **Menus**. The second menu,
+`deploy`, is discovered from `[script("just-more")]` automatically. Public
+recipes appear with their parameters, and private helpers stay hidden.
+
+The overview, tree and completions read `just --dump --dump-format json`.
+For native modules, `just --summary` identifies public paths. Keep menu
+bodies as literal TOML so they can be read without running the recipes.
+
+### Menus in native modules
+
+For a menu in a Just module, help includes the module path. For example,
+`just api docs build pdf -h` shows `just api docs build pdf`. If multiple
+modules define identical menus with the same name, add
+`export JUST_MORE_MODULE := module_path()` to each module's Justfile to
+identify the active one. This also skips the lookup during help requests.
+
+## Menu configuration
+
+Each `[Group."command name"]` table defines one command. Groups appear in
+declaration order. Command names must be unique within a menu. The longest
+match wins, so `check links` takes precedence over `check`. Any remaining
+arguments follow the fixed arguments in `recipe`, preserving quoted values
+such as `"Getting started"` as a single argument.
+
+| Field | Meaning |
+| --- | --- |
+| `recipe` | Target recipe and any fixed arguments, e.g. `"_render pdf"`. |
+| `help` | Short description for menus and shell completions. |
+| `long_help` | Optional detailed text for `help`, `-h` and `--help`. Falls back to `help` if missing or blank. |
+| `args` | Optional usage text. Use `<required>`, `[optional]` or `[values...]`. |
+| `flags` | Optional literal suggestions, e.g. `["fast", "verbose"]`. |
+| `shorthand` | Optional regular expression matching a single argument as an alias. |
+
+The menu checks argument counts. Target recipes validate the values.
+Detailed help preserves paragraphs and wraps at 80 columns or the terminal
+width, whichever is smaller. If the command also has subcommands, only the
+requested command expands. Its children keep their short descriptions.
+Command paths take precedence over group headings. If no command matches,
+help looks up the group name case-insensitively. Both `just docs help checks`
+and `just docs checks -h` list the Checks group.
+
+## Shell completions
+
+The `completions` recipe above uses the same tree as `just help`. If you
+keep your own recipes, substitute `just-more --completions` for
+`just completions` in the commands below.
+
+- In Fish, run `just completions fish | source` for the current project.
+- For automatic Fish completion across projects, run
+  `just completions fish --install` and open a new session. Use
+  `just completions fish --uninstall` to remove it before upgrading.
+- In Zsh, run `source <(just completions zsh)` after `compinit`.
+
+## Performance
+
+On an Apple M3 Max, `just docs` displayed the example menu in **9.8 ms**.
+Calling the Rust executable directly with the same menu took **5.2 ms**.
+Both measurements include looking up the menu’s module path in the Justfile.
+
+| What the benchmark runs | Median |
+| --- | ---: |
+| `just-more` reading the prepared `docs` menu | 5.2 ms |
+| `just` discovering recipes and showing the top-level menu | 8.7 ms |
+| `just docs` | 9.8 ms |
+| `just docs build pdf -h` | 9.4 ms |
+| `just help` showing the full command tree | 15.0 ms |
+| `just _render pdf` directly | 5.9 ms |
+| `just docs build pdf` through the menu | 11.7 ms |
+
+The last two commands both print `Rendering pdf`. Going through the menu
+added about 5.8 ms, including the second invocation of `just`.
+
+Run `just bench` with [hyperfine](https://github.com/sharkdp/hyperfine) and
+`jq` installed. These numbers come from the [example Justfile](https://raw.githubusercontent.com/bartTC/just-more/main/example/Justfile)
+on macOS 27.3 with `just` 1.60.0 and a release build of `just-more`.
+Each median covers 100 fresh processes after five warmups. Output went to
+`/dev/null` with color disabled and a width of 112 columns. Compilation and
+terminal rendering are outside the timed runs.
+
+## Development
+
+### Run the example from source
+
+With Rust and `just` on your PATH, run these commands from the repository
+root. `just demo` builds the CLI and runs the example with that binary.
+
+```sh
+just demo
+just demo help
+just demo links
+just demo deploy production -h
+just demo deploy production prepare
+just demo docs
+just demo docs build -h
+just demo docs build pdf -h
+just demo docs build pdf
+just demo docs check "Getting started"
+```
+
+### Build and test
+
+Run `just test` for integration tests and `just lint` for formatting and Clippy.
+`just wheel` packages the native executable with Maturin in `dist/`.
+The implementation uses Unix process APIs.
+
+The integration tests require `just` and the Unix `script` utility. Install
+Fish and Zsh to run both shell checks. The nested fixture exercises help and
+dispatch through six command words, including runnable parents and siblings
+such as `blue` and `blueberry`.
+
+To check Rust coverage, install the LLVM tools once and run:
+
+```sh
+rustup component add llvm-tools-preview
+cargo install cargo-llvm-cov --locked --root ./target/coverage-tools
+just coverage
+```
+
+The check fails on any uncovered Rust source line or function. LLVM also
+reports region coverage separately. The shell templates run in integration
+tests and are outside the Rust instrumentation.
+
+## License
+
+MIT. See [LICENSE](https://github.com/bartTC/just-more/blob/main/LICENSE).

@@ -1,0 +1,89 @@
+[default]
+[private]
+[positional-arguments]
+[script("just-more")]
+default *args:
+    [Menus.docs]
+    recipe = "docs"
+    help = "Build and check the manual."
+
+help:
+    @just default --tree
+
+[positional-arguments]
+completions *args:
+    @just default --completions "$@"
+
+# Compile the project.
+build:
+    @echo "Building project"
+
+# Run the tests.
+test:
+    @echo "Running tests"
+
+# Remove build artifacts.
+clean:
+    @echo "Cleaning project"
+
+# Check the project links.
+links:
+    @echo "Checking project links"
+
+# Preview a deployment.
+[positional-arguments]
+[script("just-more")]
+deploy *args:
+    [Environments.staging]
+    recipe = "_deploy 'Deploying to staging'"
+    help = "Deploy to staging."
+
+    [Environments."production prepare"]
+    recipe = "_deploy 'Preparing production'"
+    help = "Prepare the production release."
+
+    [Environments."production publish"]
+    recipe = "_deploy 'Publishing to production'"
+    help = "Publish the production release."
+
+[positional-arguments]
+_deploy action:
+    @echo "$1"
+
+# Build and check the manual.
+[positional-arguments]
+[script("just-more")]
+docs *args:
+    [Build."build html"]
+    recipe = "_render html"
+    help = "Build the HTML manual."
+
+    [Build."build pdf"]
+    recipe = "_render pdf"
+    help = "Build the PDF manual."
+    long_help = """
+    Build a single PDF of the manual for offline reading or printing.
+
+    To check for broken links first, run `just docs check links`.
+    """
+
+    [Checks.check]
+    recipe = "_check"
+    args = "<chapter>"
+    help = "Check a chapter by name."
+
+    [Checks."check links"]
+    recipe = "_links"
+    help = "Check all links in the manual."
+
+# A leading `_` hides the recipe from `just --list`.
+# You can still run `just _render pdf` directly.
+_render format:
+    @echo "Rendering {{format}}"
+
+[positional-arguments]
+_check chapter:
+    @printf 'Checking %s\n' "$1"
+
+_links:
+    @echo "Checking links"

@@ -1,0 +1,167 @@
+//! Exercise the public Justfile interface with this build first on PATH.
+mod support;
+
+use std::process::{Command, Output};
+use support::{BIN, just_at};
+
+fn invoke(args: &[&str]) -> Output {
+    just_at("example")
+        .args(args)
+        .output()
+        .expect("install just to run integration tests")
+}
+
+fn just(args: &[&str]) -> String {
+    let output = invoke(args);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn readme_matches_the_runnable_example() {
+    let readme = include_str!("../README.md");
+    let example = include_str!("../example/Justfile");
+    for block in readme.split("```just\n").skip(1) {
+        let (recipes, _) = block.split_once("```").unwrap();
+        assert!(example.contains(recipes), "{recipes}");
+    }
+    assert!(readme.contains(&just(&["help"])));
+}
+
+#[test]
+fn plain_recipes_and_nested_menus_share_the_example() {
+    let overview = just(&[]);
+    let tree = just(&["help"]);
+    assert!(overview.starts_with("just <command> [arguments]\n\n  just build "));
+    assert!(tree.starts_with("just\n├── just build "));
+    for output in [&overview, &tree] {
+        assert!(!output.contains("Recipes"));
+        assert!(output.find("just test").unwrap() < output.find("Menus").unwrap());
+        for name in ["build", "clean", "test", "links", "deploy", "docs"] {
+            assert_eq!(
+                output.matches(&format!("just {name}")).count(),
+                1,
+                "{output}"
+            );
+        }
+        assert!(output.contains("Check the project links."));
+        assert!(!output.contains("_render"));
+    }
+    assert!(tree.contains("└── production\n"));
+    assert!(tree.contains("├── prepare\n"));
+    assert!(tree.contains("└── publish\n"));
+    assert_eq!(just(&["links"]), "Checking project links\n");
+    assert_eq!(
+        just(&["deploy", "production", "prepare"]),
+        "Preparing production\n"
+    );
+    let production = just(&["deploy", "production", "-h"]);
+    assert!(production.contains("production publish"));
+    assert!(!production.contains("staging"));
+    for shell in ["fish", "zsh"] {
+        let script = just(&["completions", shell]);
+        assert!(script.contains("Check the project links."));
+        assert!(script.contains("deploy production"));
+    }
+}
+
+#[test]
+fn cli_identifies_itself() {
+    let version = Command::new(BIN).arg("--version").output().unwrap();
+    assert_eq!(
+        String::from_utf8(version.stdout).unwrap().trim(),
+        concat!("just-more ", env!("CARGO_PKG_VERSION"))
+    );
+    let help = Command::new(BIN).arg("-h").output().unwrap();
+    for alias in ["help", "--help"] {
+        assert_eq!(Command::new(BIN).arg(alias).output().unwrap(), help);
+    }
+    assert!(String::from_utf8_lossy(&help.stdout).contains("[script(\"just-more\")]"));
+}
+
+#[test]
+fn overview_tree_and_group_help() {
+    assert!(just(&[]).contains("just docs"));
+    let tree = just(&["help"]);
+    assert!(tree.contains("build pdf"));
+    assert!(!tree.contains("_render"));
+    let group = just(&["docs", "help", "checks"]);
+    assert_eq!(group, just(&["docs", "Checks", "--help"]));
+    assert_eq!(group, just(&["docs", "-h", "checks"]));
+    assert!(group.contains("check links"));
+    assert!(!group.contains("build html"));
+}
+
+#[test]
+fn intermediate_help_only_lists_descendants() {
+    let branch = just(&["docs", "build", "-h"]);
+    assert!(branch.contains("just docs build html"));
+    assert!(branch.contains("just docs build pdf"));
+    assert!(!branch.contains("check"));
+    let leaf = just(&["docs", "build", "html", "--help"]);
+    assert_eq!(
+        leaf.trim(),
+        "just docs build html\n\nBuild the HTML manual."
+    );
+}
+
+#[test]
+fn long_help_is_only_shown_for_the_requested_command() {
+    for args in [
+        &["docs"][..],
+        &["docs", "build", "-h"],
+        &["docs", "help", "build"],
+    ] {
+        let menu = just(args);
+        assert!(menu.contains("Build the PDF manual."));
+        assert!(!menu.contains("offline reading"));
+    }
+    let detail = just(&["docs", "build", "pdf", "-h"]);
+    assert_eq!(detail, just(&["docs", "help", "build", "pdf"]));
+    assert_eq!(detail, just(&["docs", "build", "pdf", "help"]));
+    assert_eq!(detail, just(&["docs", "build", "pdf", "--help"]));
+    assert!(detail.starts_with("just docs build pdf\n\nBuild a single PDF"));
+    assert!(detail.contains("printing.\n\nTo check for broken links"));
+    assert!(!detail.contains("Build the PDF manual."));
+    assert!(!detail.contains("Rendering pdf"));
+}
+
+#[test]
+fn runnable_parents_list_children_and_use_the_longest_match() {
+    let help = just(&["docs", "check", "--help"]);
+    assert!(help.contains("just docs check <chapter>"));
+    assert!(help.contains("just docs check links"));
+    assert_eq!(just(&["docs", "check", "links"]), "Checking links\n");
+    assert_eq!(
+        just(&["docs", "check", "Getting started"]),
+        "Checking Getting started\n"
+    );
+    assert_eq!(just(&["docs", "build", "pdf"]), "Rendering pdf\n");
+}
+
+#[test]
+fn invalid_arguments_never_start_a_target() {
+    for args in [
+        &["docs", "check"][..],
+        &["docs", "build", "pdf", "extra"],
+        &["docs", "typo"],
+    ] {
+        let out = invoke(args);
+        assert_eq!(out.status.code(), Some(2));
+        assert!(out.stdout.is_empty());
+    }
+}
+
+#[test]
+fn shell_snapshots_only_expose_public_names() {
+    for shell in ["fish", "zsh"] {
+        let script = just(&["completions", shell]);
+        assert!(script.contains("Build the PDF manual."));
+        assert!(!script.contains("offline reading"));
+        assert!(!script.contains("_render"));
+    }
+}

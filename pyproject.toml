@@ -1,0 +1,28 @@
+[build-system]
+requires = ["maturin>=1.8,<2"]
+build-backend = "maturin"
+
+[project]
+name = "just-more"
+dynamic = ["version"]
+authors = [{ name = "Martin Mahner" }]
+description = "Grouped help, nested commands and shell completion for just recipes"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["just", "justfile", "cli", "completion"]
+classifiers = [
+    "Environment :: Console",
+    "Programming Language :: Rust",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+]
+
+[project.urls]
+Homepage = "https://github.com/bartTC/just-more"
+Repository = "https://github.com/bartTC/just-more.git"
+Issues = "https://github.com/bartTC/just-more/issues"
+Changelog = "https://github.com/bartTC/just-more/blob/main/CHANGELOG.md"
+
+[tool.maturin]
+bindings = "bin"

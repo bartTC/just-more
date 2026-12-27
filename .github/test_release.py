@@ -1,0 +1,68 @@
+"""Exercise release validation without uploading artifacts or creating a tag."""
+
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+from check_release import check_wheels, release_notes, release_version
+
+
+class ReleaseTests(unittest.TestCase):
+    def test_tag_matches_the_package_version(self):
+        for tag in ("v0.1", "v0.1.0"):
+            self.assertEqual(release_version(tag, "0.1.0"), "0.1.0")
+        for tag in ("v0.1", "v0.1.0", "v0.1.1-rc1", "0.1.1"):
+            with self.assertRaises(SystemExit):
+                release_version(tag, "0.1.1")
+
+    def test_notes_only_include_the_requested_version(self):
+        changelog = """# Changelog
+
+## Unreleased
+- Not ready.
+
+## 0.1.0
+
+### Added
+
+- First release.
+
+## 0.0.1
+
+- Earlier work.
+"""
+        self.assertEqual(
+            release_notes(changelog, "0.1.0"), "### Added\n\n- First release."
+        )
+        for invalid in ("## 0.1.01\nOther", "## 0.1.0\n\n## Older\nOld", changelog * 2):
+            with self.assertRaises(SystemExit):
+                release_notes(invalid, "0.1.0")
+
+    def test_all_four_platforms_are_required(self):
+        with TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            stem = "just_more-0.1.0"
+            for platform in (
+                "manylinux2014_x86_64.manylinux_2_17_x86_64",
+                "manylinux2014_aarch64.manylinux_2_17_aarch64",
+                "macosx_11_0_arm64",
+                "macosx_10_12_x86_64",
+            ):
+                path = directory / f"{stem}-py3-none-{platform}.whl"
+                with ZipFile(path, "w") as wheel:
+                    wheel.writestr(
+                        f"{stem}.dist-info/METADATA", "Name: just-more\nVersion: 0.1.0\n"
+                    )
+                    wheel.writestr(f"{stem}.data/scripts/just-more", b"test")
+            check_wheels(directory, "0.1.0")
+            path.unlink()
+            with self.assertRaises(SystemExit):
+                check_wheels(directory, "0.1.0")
+            (directory / "unexpected.whl").touch()
+            with self.assertRaises(SystemExit):
+                check_wheels(directory, "0.1.0")
+
+
+if __name__ == "__main__":
+    unittest.main()
