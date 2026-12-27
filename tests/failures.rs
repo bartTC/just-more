@@ -6,6 +6,48 @@ use support::{BIN, just_at};
 use tempfile::tempdir;
 
 #[test]
+fn missing_required_variadic_argument_shows_only_the_matched_command() {
+    let dir = tempdir().unwrap();
+    fs::write(
+        dir.path().join("Justfile"),
+        r#"[positional-arguments]
+[script("just-more")]
+mac *args:
+    ["UI Automation"."build test"]
+    recipe = "_build"
+    help = "Build the test app."
+
+    ["UI Automation".ui]
+    recipe = "_ui"
+    args = "<command...>"
+    help = "Drive the test app."
+
+[positional-arguments]
+_ui *command:
+    @echo "$@"
+"#,
+    )
+    .unwrap();
+    let out = just_at(dir.path()).args(["mac", "ui"]).output().unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(out.stdout.is_empty());
+    let error = String::from_utf8(out.stderr).unwrap();
+    assert!(
+        error.starts_with(
+            "Missing required argument <command...>.\n\njust mac ui <command...>\n\nDrive the test app.\n"
+        ),
+        "{error}"
+    );
+    assert!(!error.contains("build test"));
+    let out = just_at(dir.path())
+        .args(["mac", "ui", "start", "route.gpx"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    assert_eq!(out.stdout, b"start route.gpx\n");
+}
+
+#[test]
 fn usage_errors_go_to_stderr() {
     for (args, expected) in [
         (
@@ -44,7 +86,7 @@ fn recipe_parsing_and_launch_errors_are_reported() {
             "Invalid recipe quoting",
         ),
         (
-            "[Build.run]\nhelp = 'Missing just'\nrecipe = '_build'",
+            "[Build.run]\nhelp = 'Missing just'\nrecipe = '_build'\nargs = '[files...]'",
             "os error 2",
         ),
     ] {

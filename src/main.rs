@@ -88,11 +88,17 @@ impl Entry {
     /// Slots beginning with `<` are required. Each flag adds one optional slot
     /// and an ellipsis removes the upper bound. The target recipe validates
     /// the actual values.
-    fn accepts(&self, count: usize) -> bool {
+    fn argument_error(&self, args: &[String]) -> Option<String> {
         let slots = self.args.split_whitespace();
-        let required = slots.clone().filter(|s| s.starts_with('<')).count();
-        count >= required
-            && (self.args.contains("...") || count <= slots.count() + self.flags.len())
+        let mut required = slots.clone().filter(|s| s.starts_with('<'));
+        if let Some(missing) = required.nth(args.len()) {
+            return Some(format!("Missing required argument {missing}."));
+        }
+        if self.args.contains("...") {
+            return None;
+        }
+        args.get(slots.count() + self.flags.len())
+            .map(|extra| format!("Unexpected argument {extra:?}."))
     }
 }
 
@@ -157,21 +163,38 @@ fn match_command<'a>(menu: &'a Menu, args: &'a [String]) -> Result<Option<Select
     }))
 }
 
-/// Assemble the argument vector for `just` after validating the best match.
+/// Run the best match or show the most specific usage available.
 ///
-/// An unknown command or wrong argument count yields no target. Only the
-/// configured recipe undergoes shell-style splitting, which can fail on bad
-/// quoting. User arguments retain their original boundaries.
-fn resolve(menu: &Menu, args: &[String]) -> Result<Option<Vec<String>>> {
-    let Some(Selection { entry, rest, .. }) = match_command(menu, args)? else {
-        return Ok(None);
+/// Only the configured recipe undergoes shell-style splitting. User arguments
+/// retain their original boundaries.
+fn dispatch(name: &str, mut menu: Menu, args: &[String]) -> Result<ExitCode> {
+    let Some(selected) = match_command(&menu, args)? else {
+        let name = help_name(name, &menu);
+        let topic = args.join(" ");
+        if filter_branch(&mut menu, args) {
+            render::help(&name, &menu, Some("Missing subcommand."), &topic);
+        } else {
+            let error = format!("Unknown command \"{topic}\".");
+            render::help(&name, &menu, Some(&error), "");
+        }
+        return Ok(ExitCode::from(2));
     };
-    if !entry.accepts(rest.len()) {
-        return Ok(None);
+    if let Some(error) = selected.entry.argument_error(selected.rest) {
+        render::command_help(
+            &help_name(name, &menu),
+            selected.name,
+            selected.entry,
+            Some(&error),
+        );
+        return Ok(ExitCode::from(2));
     }
-    let mut target = shlex::split(&entry.recipe).ok_or("Invalid recipe quoting")?;
-    target.extend_from_slice(rest);
-    Ok(Some(target))
+    let target = shlex::split(&selected.entry.recipe).ok_or("Invalid recipe quoting")?;
+    Err(Command::new("just")
+        .arg("--")
+        .args(target)
+        .args(selected.rest)
+        .exec()
+        .into())
 }
 
 /// Show the menu or the most specific help available for a topic.
@@ -184,7 +207,7 @@ fn show_help(name: &str, mut menu: Menu, path: &[String]) -> Result<ExitCode> {
     if path.is_empty() || filter_branch(&mut menu, path) {
         render::help(name, &menu, None, &topic);
     } else if let Some(selected) = match_command(&menu, path)? {
-        render::command_help(name, selected.name, selected.entry);
+        render::command_help(name, selected.name, selected.entry, None);
     } else {
         let key = topic.to_lowercase();
         if !menu.keys().any(|h| h.to_lowercase() == key) {
@@ -304,12 +327,7 @@ fn run() -> Result<ExitCode> {
         }
         return show_help(&help_name(name, &menu), menu, &args);
     }
-    if let Some(target) = resolve(&menu, &args)? {
-        return Err(Command::new("just").arg("--").args(target).exec().into());
-    }
-    let error = format!("Unknown command or arguments: {}", args.join(" "));
-    render::help(&help_name(name, &menu), &menu, Some(&error), "");
-    Ok(ExitCode::from(2))
+    dispatch(name, menu, &args)
 }
 
 /// Report operational failures on standard error and exit with status 1.

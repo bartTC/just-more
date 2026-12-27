@@ -97,6 +97,17 @@ impl Console {
             offset = end;
         }
     }
+
+    /// Keep a usage error and its accompanying help together on stderr.
+    fn print_help(&self, text: &str, error: Option<&str>) {
+        if let Some(message) = error {
+            let mut diagnostic = String::new();
+            self.header(&mut diagnostic, &[("1;31", message)]);
+            eprint!("{diagnostic}\n{text}");
+        } else {
+            print!("{text}");
+        }
+    }
 }
 
 /// Fit help text to terminal cells while preserving explicit paragraph breaks.
@@ -141,8 +152,8 @@ fn prefix(name: &str) -> String {
 ///
 /// The invocation can use the full terminal width. Limit prose to 80 columns
 /// to keep longer explanations readable on wide terminals.
-pub fn command_help(menu: &str, name: &str, entry: &Entry) {
-    let c = Console::new(false);
+pub fn command_help(menu: &str, name: &str, entry: &Entry, error: Option<&str>) {
+    let c = Console::new(error.is_some());
     let mut out = String::new();
     let base = format!("{} ", prefix(menu));
     let usage = format!(" {}", entry.usage());
@@ -154,7 +165,7 @@ pub fn command_help(menu: &str, name: &str, entry: &Entry) {
     for line in wrap(entry.description(true), c.width.min(80)) {
         writeln!(out, "{}", c.paint(c.grey, &line)).unwrap();
     }
-    print!("{out}");
+    c.print_help(&out, error);
 }
 
 /// Keep the invocation prefix separate so help can color it and measure
@@ -239,10 +250,6 @@ fn listing(name: &str, sections: &[Section], error: Option<&str>, branch: &str) 
     let root = name == "default";
     let prefix = prefix(name);
     let mut out = String::new();
-    if let Some(message) = error {
-        c.header(&mut out, &[("1;31", message)]);
-        out.push('\n');
-    }
     let title = if branch.is_empty() {
         prefix.clone()
     } else {
@@ -325,11 +332,7 @@ fn listing(name: &str, sections: &[Section], error: Option<&str>, branch: &str) 
             }
         }
     }
-    if error.is_some() {
-        eprint!("{out}");
-    } else {
-        print!("{out}");
-    }
+    c.print_help(&out, error);
 }
 
 /// Represent a visible line and its descendants in the command tree.

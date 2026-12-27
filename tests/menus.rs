@@ -148,14 +148,36 @@ fn runnable_parents_list_children_and_use_the_longest_match() {
 
 #[test]
 fn invalid_arguments_never_start_a_target() {
-    for args in [
-        &["docs", "check"][..],
-        &["docs", "build", "pdf", "extra"],
-        &["docs", "typo"],
+    for (args, message, usage) in [
+        (
+            &["docs", "check"][..],
+            "Missing required argument <chapter>.",
+            "just docs check <chapter>",
+        ),
+        (
+            &["docs", "build", "pdf", "extra"],
+            "Unexpected argument \"extra\".",
+            "just docs build pdf",
+        ),
+        (
+            &["docs", "build"],
+            "Missing subcommand.",
+            "just docs build <command> [arguments]",
+        ),
+        (
+            &["docs", "typo"],
+            "Unknown command \"typo\".",
+            "just docs <command> [arguments]",
+        ),
     ] {
         let out = invoke(args);
         assert_eq!(out.status.code(), Some(2));
         assert!(out.stdout.is_empty());
+        let error = String::from_utf8(out.stderr).unwrap();
+        assert!(
+            error.starts_with(&format!("{message}\n\n{usage}\n")),
+            "{error}"
+        );
     }
 }
 

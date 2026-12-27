@@ -255,11 +255,13 @@ such as `"Getting started"` as a single argument.
 | `recipe` | Target recipe and any fixed arguments, e.g. `"_render pdf"`. |
 | `help` | Short description for menus and shell completions. |
 | `long_help` | Optional detailed text for `help`, `-h` and `--help`. Falls back to `help` if missing or blank. |
-| `args` | Optional usage text. Use `<required>`, `[optional]` or `[values...]`. |
+| `args` | Optional usage text. Use `<required>`, `[optional]`, `<values...>` (one or more) or `[values...]` (zero or more). |
 | `flags` | Optional literal suggestions, e.g. `["fast", "verbose"]`. |
 | `shorthand` | Optional regular expression matching a single argument as an alias. |
 
-The menu checks argument counts. Target recipes validate the values.
+The menu checks argument counts. If an argument is missing or unexpected,
+`just-more` identifies it and shows help for that command. Target recipes
+validate the values.
 Detailed help preserves paragraphs and wraps at 80 columns or the terminal
 width, whichever is smaller. If the command also has subcommands, only the
 requested command expands. Its children keep their short descriptions.
