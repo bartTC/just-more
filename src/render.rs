@@ -157,12 +157,84 @@ pub fn command_help(menu: &str, name: &str, entry: &Entry) {
     print!("{out}");
 }
 
+/// Keep the invocation prefix separate so help can color it and measure
+/// all command labels together, even across nested modules.
+struct Section<'a> {
+    title: String,
+    group: &'a str,
+    base: String,
+    commands: Vec<(&'a String, &'a Entry)>,
+}
+
+impl Section<'_> {
+    fn label_width(&self, name: &str, entry: &Entry) -> usize {
+        let usage = entry.usage();
+        self.base.width() + name.width() + usize::from(!usage.is_empty()) + usage.width()
+    }
+}
+
+/// Expand public menus in catalog order. Keep the module path in each
+/// invocation so commands can be copied directly from the listing.
+fn expand<'a>(catalog: &'a Catalog, path: &str, sections: &mut Vec<Section<'a>>) {
+    for (heading, entries) in &catalog.overview {
+        let mut plain = Section {
+            title: format!("{path}{heading}").trim_end().to_owned(),
+            group: "",
+            base: format!("  just {path}"),
+            commands: Vec::new(),
+        };
+        for (name, entry) in entries {
+            let full = format!("{path}{name}");
+            match catalog.branches.get(name) {
+                Some(Branch::Module(module)) => expand(module, &format!("{full} "), sections),
+                Some(Branch::Menu(menu)) if !menu.is_empty() => {
+                    let mut chars = full.chars();
+                    let title = chars.next().unwrap_or_default().to_uppercase().to_string()
+                        + chars.as_str();
+                    for (i, (group, commands)) in menu.iter().enumerate() {
+                        sections.push(Section {
+                            title: if i == 0 { title.clone() } else { String::new() },
+                            group,
+                            base: format!("    just {full} "),
+                            commands: commands.iter().collect(),
+                        });
+                    }
+                }
+                _ => plain.commands.push((name, entry)),
+            }
+        }
+        if !plain.commands.is_empty() {
+            sections.push(plain);
+        }
+    }
+}
+
+/// Show every public command with its short description.
+pub fn expanded(catalog: &Catalog) {
+    let mut sections = Vec::new();
+    expand(catalog, "", &mut sections);
+    listing("default", &sections, None, "");
+}
+
 /// Print grouped help for an overview, a menu or a selected branch.
 ///
 /// A runnable branch gets its detailed description and an optional command
 /// hint. Stack descriptions below labels when fewer than 40 columns remain
 /// beside the widest label. A diagnostic sends the entire listing to stderr.
 pub fn help(name: &str, menu: &Menu, error: Option<&str>, branch: &str) {
+    let sections = menu
+        .iter()
+        .map(|(heading, entries)| Section {
+            title: heading.clone(),
+            group: "",
+            base: format!("  {} ", prefix(name)),
+            commands: entries.iter().collect(),
+        })
+        .collect::<Vec<_>>();
+    listing(name, &sections, error, branch);
+}
+
+fn listing(name: &str, sections: &[Section], error: Option<&str>, branch: &str) {
     let c = Console::new(error.is_some());
     let root = name == "default";
     let prefix = prefix(name);
@@ -176,7 +248,10 @@ pub fn help(name: &str, menu: &Menu, error: Option<&str>, branch: &str) {
     } else {
         format!("{prefix} {branch}")
     };
-    let hint = if menu.values().any(|entries| entries.contains_key(branch)) {
+    let hint = if sections
+        .iter()
+        .any(|s| s.commands.iter().any(|(name, _)| *name == branch))
+    {
         " [command] [arguments]"
     } else {
         " <command> [arguments]"
@@ -192,38 +267,48 @@ pub fn help(name: &str, menu: &Menu, error: Option<&str>, branch: &str) {
             ],
         );
     }
-    let base = format!("  {prefix} ");
-    let label_width = |(name, entry): (&String, &Entry)| {
-        let usage = entry.usage();
-        base.width() + name.width() + usize::from(!usage.is_empty()) + usage.width()
-    };
-    let column = menu.values().flatten().map(label_width).max().unwrap_or(0) + 3;
+    let column = sections
+        .iter()
+        .flat_map(|section| {
+            section
+                .commands
+                .iter()
+                .map(|(name, entry)| section.label_width(name, entry))
+        })
+        .max()
+        .unwrap_or(0)
+        + 3;
     let stacked = c.width < column + 40;
     let indent = if stacked { 4 } else { column };
     let width = c.width.saturating_sub(indent).clamp(1, 80);
-    for (heading, entries) in menu {
+    for section in sections {
+        let heading = &section.title;
+        let base = section.base.as_str();
         out.push('\n');
         if !heading.is_empty() {
             let rule = "─".repeat((indent + width).saturating_sub(heading.width() + 1));
-            writeln!(
-                out,
-                "{} {}",
-                c.paint("1;35", heading),
-                c.paint(c.guide, &rule)
-            )
-            .unwrap();
+            c.header(
+                &mut out,
+                &[("1;35", heading), (c.guide, " "), (c.guide, &rule)],
+            );
         }
-        for (command, entry) in entries {
-            let mut used = label_width((command, entry));
+        if !section.group.is_empty() {
+            if !heading.is_empty() {
+                out.push('\n');
+            }
+            c.header(&mut out, &[("1", "  "), ("1", section.group)]);
+        }
+        for &(command, entry) in &section.commands {
+            let mut used = section.label_width(command, entry);
             if used > c.width {
                 let usage = format!(" {}", entry.usage());
                 c.header(
                     &mut out,
-                    &[(c.grey, &base), ("1;36", command), ("1;33", &usage)],
+                    &[(c.grey, base), ("1;36", command), ("1;33", &usage)],
                 );
                 used = 0;
             } else {
-                out += &c.paint(c.grey, &base);
+                out += &c.paint(c.grey, base);
                 out += &c.label(command, entry);
                 if stacked {
                     out.push('\n');

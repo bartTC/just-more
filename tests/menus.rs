@@ -34,7 +34,7 @@ fn readme_matches_the_runnable_example() {
 
 #[test]
 fn plain_recipes_and_nested_menus_share_the_example() {
-    let overview = just(&[]);
+    let overview = just(&["default", "--overview"]);
     let tree = just(&["help"]);
     assert!(overview.starts_with("just <command> [arguments]\n\n  just build "));
     assert!(tree.starts_with("just\n├── just build "));
@@ -89,6 +89,9 @@ fn overview_tree_and_group_help() {
     let tree = just(&["help"]);
     assert!(tree.contains("build pdf"));
     assert!(!tree.contains("_render"));
+    let menus = just(&["default", "help", "Menus"]);
+    assert!(menus.contains("just deploy"));
+    assert!(!menus.contains("just test"));
     let group = just(&["docs", "help", "checks"]);
     assert_eq!(group, just(&["docs", "Checks", "--help"]));
     assert_eq!(group, just(&["docs", "-h", "checks"]));
@@ -163,5 +166,71 @@ fn shell_snapshots_only_expose_public_names() {
         assert!(script.contains("Build the PDF manual."));
         assert!(!script.contains("offline reading"));
         assert!(!script.contains("_render"));
+    }
+}
+
+#[test]
+fn expanded_lists_full_commands_and_only_short_descriptions() {
+    let expanded = just(&[]);
+    assert_eq!(expanded, just(&["default", "--expanded"]));
+    assert_eq!(expanded, just(&["default", "-h"]));
+    assert!(expanded.starts_with("just <command> [arguments]\n\n  just build "));
+    for text in [
+        "Docs ─",
+        "  Build\n",
+        "just docs build pdf",
+        "Build the PDF manual.",
+        "just docs check <chapter>",
+        "just docs check links",
+        "Deploy ─",
+        "just deploy production publish",
+        "just completions <fish|zsh>",
+    ] {
+        assert!(expanded.contains(text), "{text}");
+    }
+    assert!(!expanded.contains("offline reading"));
+    assert!(!expanded.contains("_render"));
+    for mode in ["--expanded", "--overview", "--tree"] {
+        let listing = Command::new(BIN)
+            .current_dir("example")
+            .env("NO_COLOR", "1")
+            .env("COLUMNS", "112")
+            .arg(mode)
+            .output()
+            .unwrap();
+        assert!(listing.status.success());
+        assert_eq!(listing.stdout, just(&["default", mode]).as_bytes());
+    }
+}
+
+#[test]
+fn script_options_change_the_default_and_allow_per_call_overrides() {
+    let dir = tempfile::tempdir().unwrap();
+    for mode in ["--overview", "--tree", "--expanded"] {
+        let config = include_str!("../example/Justfile").replacen(
+            r#"[script("just-more")]"#,
+            &format!(r#"[script("just-more", "{mode}")]"#),
+            1,
+        );
+        std::fs::write(dir.path().join("Justfile"), config).unwrap();
+        for args in [
+            &[][..],
+            &["help"],
+            &["default", "--expanded"],
+            &["docs", "build", "pdf"],
+        ] {
+            let out = just_at(dir.path()).args(args).output().unwrap();
+            assert!(
+                out.status.success(),
+                "{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            let expected = if args.is_empty() {
+                just(&["default", mode])
+            } else {
+                just(args)
+            };
+            assert_eq!(out.stdout, expected.as_bytes());
+        }
     }
 }

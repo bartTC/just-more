@@ -3,7 +3,7 @@
 Turn a [just](https://just.systems/) recipe into a menu of nested commands
 with grouped help and tab completion for Fish and Zsh.
 
-![The overview lists regular recipes first, followed by menus and tools. The docs menu shows short descriptions, followed by detailed help for build pdf and the result of running it.](https://raw.githubusercontent.com/bartTC/just-more/main/.github/just-more.png)
+![The expanded listing shows regular recipes, all docs and deploy commands, and tools. The docs menu shows short descriptions, followed by detailed help for build pdf and the result of running it.](https://raw.githubusercontent.com/bartTC/just-more/main/.github/just-more.png)
 
 ## Installation
 
@@ -178,13 +178,12 @@ _deploy action:
     @echo "$1"
 ```
 
-### Keep an existing default or choose what bare `just` shows
+### Add a default recipe
 
-Run `just-more --tree` in the project directory to inspect the whole tree
-without changing any recipes. If your project already defines `default`,
-`help` or `completions`, you can keep them and use the CLI directly.
+If your project already defines `default`, `help` or `completions`, keep them
+and use the [standalone commands](#configure-what-bare-just-shows) instead.
 
-To get the overview in the screenshot, put this block at the top of a
+To get the expanded listing in the screenshot, put this block at the top of a
 Justfile that has no `default`, `help` or `completions` recipes yet.
 
 ```just
@@ -205,19 +204,12 @@ completions *args:
     @just default --completions "$@"
 ```
 
-- **`just`** runs the recipe marked `[default]` and lists the top-level
-  commands with descriptions.
-- **`just help`** expands the menus and modules into the tree shown above.
-  To show that tree when you type `just`, move `[default]` from the private
-  `default *args:` recipe to the line above `help:`.
-- **`just --list`** uses Just's own listing of public recipes and modules.
+Run `just` to list every public command with its arguments and a short
+description. Run `just help` for the tree shown above. The example uses
+`[Menus.docs]` to set the position and summary of `docs` in the compact
+overview. It discovers `deploy` automatically.
 
-The recipe named `default` lets you choose headings and descriptions.
-`[Menus.docs]` explicitly places `docs` under **Menus**. The second menu,
-`deploy`, is discovered from `[script("just-more")]` automatically. Public
-recipes appear with their parameters, and private helpers stay hidden.
-
-The overview, tree and completions read `just --dump --dump-format json`.
+All three views and shell completions read `just --dump --dump-format json`.
 For native modules, `just --summary` identifies public paths. Keep menu
 bodies as literal TOML so they can be read without running the recipes.
 
@@ -228,6 +220,27 @@ For a menu in a Just module, help includes the module path. For example,
 modules define identical menus with the same name, add
 `export JUST_MORE_MODULE := module_path()` to each module's Justfile to
 identify the active one. This also skips the lookup during help requests.
+
+## Configure what bare `just` shows
+
+Choose a view on the `default *args:` recipe. Try each one in the project
+directory before editing the Justfile.
+
+| Preview | What you see |
+| --- | --- |
+| `just-more --expanded` (default) | Full commands grouped by menu, with arguments and short descriptions. |
+| `just-more --overview` | Only top-level recipes, menus and modules with their summaries. |
+| `just-more --tree` | A compact tree of command paths and arguments. |
+
+The default is `[script("just-more")]`, equivalent to
+`[script("just-more", "--expanded")]`. For a shorter listing, change only
+the script attribute on the default recipe to `[script("just-more", "--overview")]`.
+Use `[script("just-more", "--tree")]` for the tree.
+
+To override the setting once, run `just default --expanded`,
+`just default --overview` or `just default --tree`. The example's
+`just help` always shows the tree. `just docs` still lists just the docs
+commands, and `just --list` uses Just's own formatting.
 
 ## Menu configuration
 
@@ -268,22 +281,22 @@ keep your own recipes, substitute `just-more --completions` for
 
 ## Performance
 
-On an Apple M3 Max, `just docs` displayed the example menu in **9.8 ms**.
-Calling the Rust executable directly with the same menu took **5.2 ms**.
+On an Apple M3 Max, `just docs` displayed the example menu in **8.7 ms**.
+Calling the Rust executable directly with the same menu took **5.0 ms**.
 Both measurements include looking up the menu’s module path in the Justfile.
 
 | What the benchmark runs | Median |
 | --- | ---: |
-| `just-more` reading the prepared `docs` menu | 5.2 ms |
-| `just` discovering recipes and showing the top-level menu | 8.7 ms |
-| `just docs` | 9.8 ms |
-| `just docs build pdf -h` | 9.4 ms |
-| `just help` showing the full command tree | 15.0 ms |
-| `just _render pdf` directly | 5.9 ms |
-| `just docs build pdf` through the menu | 11.7 ms |
+| `just-more` reading the prepared `docs` menu | 5.0 ms |
+| `just` discovering recipes and showing the expanded listing | 8.8 ms |
+| `just docs` | 8.7 ms |
+| `just docs build pdf -h` | 8.7 ms |
+| `just help` showing the full command tree | 14.5 ms |
+| `just _render pdf` directly | 5.6 ms |
+| `just docs build pdf` through the menu | 11.0 ms |
 
 The last two commands both print `Rendering pdf`. Going through the menu
-added about 5.8 ms, including the second invocation of `just`.
+added about 5.4 ms, including the second invocation of `just`.
 
 Run `just bench` with [hyperfine](https://github.com/sharkdp/hyperfine) and
 `jq` installed. These numbers come from the [example Justfile](https://raw.githubusercontent.com/bartTC/just-more/main/example/Justfile)

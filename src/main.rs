@@ -209,6 +209,35 @@ fn help_name(name: &str, menu: &Menu) -> String {
     format!("{path} {name}").trim_start().to_owned()
 }
 
+/// Select the listing for the default recipe or a standalone project query.
+#[derive(Default)]
+enum View {
+    #[default]
+    Expanded,
+    Overview,
+    Tree,
+}
+
+impl View {
+    fn parse(arg: &str) -> Option<Self> {
+        match arg {
+            "--expanded" => Some(Self::Expanded),
+            "--overview" => Some(Self::Overview),
+            "--tree" => Some(Self::Tree),
+            _ => None,
+        }
+    }
+
+    fn show(self, catalog: &catalog::Catalog) -> ExitCode {
+        match self {
+            Self::Expanded => render::expanded(catalog),
+            Self::Overview => render::help("default", &catalog.overview, None, ""),
+            Self::Tree => render::tree(catalog),
+        }
+        ExitCode::SUCCESS
+    }
+}
+
 /// Handle standalone options or interpret the script file supplied by `just`.
 ///
 /// The script's filename identifies the menu. The `default` menu also exposes
@@ -218,7 +247,7 @@ fn run() -> Result<ExitCode> {
     let mut argv = env::args().skip(1);
     let Some(path) = argv.next().filter(|arg| !HELP.contains(&arg.as_str())) else {
         println!("just-more <recipe-file> [command] [arguments...]");
-        println!("just-more --tree");
+        println!("just-more --expanded | --overview | --tree");
         println!("just-more --completions <fish|zsh>");
         println!("Use [script(\"just-more\")] on a just recipe containing a TOML menu.");
         return Ok(ExitCode::SUCCESS);
@@ -227,14 +256,21 @@ fn run() -> Result<ExitCode> {
         println!("just-more {}", env!("CARGO_PKG_VERSION"));
         return Ok(ExitCode::SUCCESS);
     }
+    // Just inserts interpreter options before the temporary recipe file.
+    let mut view = View::default();
+    let path = if let Some(selected) = View::parse(&path) {
+        let Some(file) = argv.next() else {
+            return Ok(selected.show(&Recipes::dump()?.catalog(None)?));
+        };
+        view = selected;
+        file
+    } else {
+        path
+    };
     let mut args: Vec<_> = argv.collect();
     if path == "--fish-data" && args.is_empty() {
         let recipes = serde_json::from_reader(io::stdin().lock())?;
         completion::fish_data(&recipes)?;
-        return Ok(ExitCode::SUCCESS);
-    }
-    if path == "--tree" {
-        render::tree(&Recipes::dump()?.catalog(None)?);
         return Ok(ExitCode::SUCCESS);
     }
     if path == "--completions" {
@@ -249,16 +285,22 @@ fn run() -> Result<ExitCode> {
     if name == "default" && first == Some("--completions") {
         return completion::dispatch(Some(menu), &args[1..]);
     }
-    if name == "default" && args == ["--tree"] {
-        render::tree(&Recipes::dump()?.catalog(Some(menu))?);
-        return Ok(ExitCode::SUCCESS);
+    if name == "default"
+        && let [arg] = args.as_slice()
+        && let Some(selected) = View::parse(arg)
+    {
+        view = selected;
+        args.clear();
     }
     let is_help = |arg: &String| HELP.contains(&arg.as_str());
     if args.is_empty() || args.iter().any(is_help) {
         args.retain(|arg| !is_help(arg));
         if name == "default" {
-            let overview = Recipes::dump()?.catalog(Some(menu))?.overview;
-            return show_help(name, overview, &args);
+            let catalog = Recipes::dump()?.catalog(Some(menu))?;
+            if args.is_empty() {
+                return Ok(view.show(&catalog));
+            }
+            return show_help(name, catalog.overview, &args);
         }
         return show_help(&help_name(name, &menu), menu, &args);
     }

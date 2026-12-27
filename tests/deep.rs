@@ -40,6 +40,15 @@ _render:
 "#;
     std::fs::write(root.join("v2.just"), docs).unwrap();
     std::fs::write(root.join("other.just"), docs.replace("PDF", "book")).unwrap();
+    let expanded = stdout(
+        Command::new(support::BIN)
+            .current_dir(root)
+            .arg("--expanded")
+            .env("COLUMNS", "112")
+            .env("NO_COLOR", "1"),
+    );
+    assert!(expanded.contains("just api v2 docs build pdf"));
+    assert!(expanded.contains("just other docs build pdf"));
     let run = |args: &[&str]| {
         let mut cmd = just_at(root);
         cmd.env_remove("JUST_MORE_MODULE")
@@ -85,6 +94,12 @@ fn every_level_limits_help_to_whole_words_in_its_branch() {
         assert_eq!(text.contains("blue status"), depth <= 4);
         assert_eq!(text.contains("publish [fast] [dry-run]"), depth <= 5);
     }
+    let expanded = stdout(&mut just_at(PROJECT));
+    assert!(expanded.contains("just cloud deploy region eu blue publish preview <name>"));
+    assert!(expanded.contains("publish [fast] [dry-run]"));
+    assert!(!expanded.contains("Preview the named release"));
+    let narrow = stdout(just_at(PROJECT).env("COLUMNS", "32"));
+    assert!(narrow.lines().all(|line| line.width() <= 32), "{narrow}");
     let tree = stdout(just_at(PROJECT).arg("help"));
     assert!(tree.contains("deploy region eu blue publish preview <name>"));
     assert!(!tree.contains("_echo"));
