@@ -47,7 +47,7 @@ from `## [Unreleased]` into a dated [Keep a Changelog](https://keepachangelog.co
 entry such as `## [0.4.0] - 2026-12-30`. Use the exact Cargo version without
 the tag prefix. Keep the change categories and update the comparison links
 at the bottom. The workflow requires exactly one nonempty entry for the
-version. Rehearse the commit on main before tagging it.
+version. Rehearsing the commit on main before tagging it is optional.
 
 Pushing a new matching `vX.Y` or `vX.Y.Z` tag on a commit reachable from
 main publishes the four wheels after CI and validation succeed. The
