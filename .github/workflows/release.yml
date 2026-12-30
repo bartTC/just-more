@@ -10,7 +10,7 @@ on:
         description: Candidate tag to check against the selected commit (dry run only)
         type: string
         required: true
-        default: v0.3
+        default: v0.4
 
 permissions:
   contents: read

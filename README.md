@@ -15,7 +15,7 @@ your PATH. Then install `just-more` from PyPI.
 ```sh
 pip install just-more
 just-more --version
-# just-more 0.3.0
+# just-more 0.4.0
 ```
 
 If you use [uv](https://docs.astral.sh/uv/), run `uv tool install just-more`
