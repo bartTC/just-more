@@ -68,6 +68,27 @@ impl Recipe {
         Ok(toml::from_str(&body)?)
     }
 
+    /// Classify a menu and describe the command it runs under its own name.
+    ///
+    /// That command supplies the usage, and the description when neither the
+    /// recipe's comment nor the default menu provides one.
+    fn branch(&self, entry: &mut Entry) -> Result<Branch> {
+        let menu = self.menu()?;
+        let Some(root) = crate::root(&menu) else {
+            return Ok(Branch::Menu(menu));
+        };
+        entry.args.clone_from(&root.args);
+        entry.flags.clone_from(&root.flags);
+        if entry.help.is_empty() {
+            entry.help.clone_from(&root.help);
+        }
+        Ok(if menu.values().flatten().count() == 1 {
+            Branch::Command(menu)
+        } else {
+            Branch::Menu(menu)
+        })
+    }
+
     /// Derive a listing from the recipe's own documentation and parameters.
     ///
     /// Aliases can reuse the same description and usage under a different
@@ -119,10 +140,13 @@ impl Recipe {
 
 /// Identify overview entries that need special handling beyond their label.
 ///
-/// Menus and modules expose children. The tree and completion helpers have
-/// their own completion rules and stay out of the rendered command tree.
+/// Menus and modules expose children. A menu that only runs its own command
+/// is listed like an ordinary recipe but keeps the menu's help and argument
+/// checks. The tree and completion helpers have their own completion rules
+/// and stay out of the rendered command tree.
 pub enum Branch {
     Menu(Menu),
+    Command(Menu),
     Module(Catalog),
     Tree,
     Completions,
@@ -134,6 +158,7 @@ impl Branch {
     pub fn command_count(&self) -> Option<usize> {
         match self {
             Self::Menu(menu) => Some(menu.values().map(IndexMap::len).sum()),
+            Self::Command(_) => Some(1),
             Self::Module(module) => Some(
                 module
                     .overview
@@ -254,16 +279,14 @@ impl Recipes {
             ..Catalog::default()
         };
         let mut configured = HashSet::new();
-        for (name, entry) in catalog.overview.values().flatten() {
+        for (name, entry) in catalog.overview.values_mut().flatten() {
             configured.insert(name.clone());
             configured.insert(entry.recipe.clone());
             let recipe = self
                 .recipes
                 .get(&entry.recipe)
                 .ok_or_else(|| format!("Missing menu: {}", entry.recipe))?;
-            catalog
-                .branches
-                .insert(name.clone(), Branch::Menu(recipe.menu()?));
+            catalog.branches.insert(name.clone(), recipe.branch(entry)?);
         }
 
         let mut plain = IndexMap::new();
@@ -278,10 +301,13 @@ impl Recipes {
             let mut entry = recipe.entry(name);
             if recipe.is_menu() {
                 entry.args.clear();
-                catalog
-                    .branches
-                    .insert(name.clone(), Branch::Menu(recipe.menu()?));
-                catalog.add("Menus", name, entry);
+                let branch = recipe.branch(&mut entry)?;
+                if matches!(branch, Branch::Command(_)) {
+                    plain.insert(name.clone(), entry);
+                } else {
+                    catalog.add("Menus", name, entry);
+                }
+                catalog.branches.insert(name.clone(), branch);
                 continue;
             }
 

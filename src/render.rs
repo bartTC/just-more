@@ -65,12 +65,7 @@ impl Console {
     /// Help rows and tree nodes share this label. Callers supply any menu
     /// prefix appropriate to the current level.
     fn label(&self, name: &str, entry: &Entry) -> String {
-        let mut label = self.paint("1;36", name);
-        let usage = entry.usage();
-        if !usage.is_empty() {
-            label += &self.paint("1;33", &format!(" {usage}"));
-        }
-        label
+        self.paint("1;36", name) + &self.paint("1;33", &usage(name, entry))
     }
 
     /// Wrap a header while preserving styles across line breaks.
@@ -136,6 +131,19 @@ fn wrap(text: &str, width: usize) -> Vec<String> {
     lines
 }
 
+/// Separate the usage hints from the command name they follow.
+///
+/// A menu's own command has no name. Its usage follows the menu prefix, which
+/// already ends in a space.
+fn usage(name: &str, entry: &Entry) -> String {
+    let usage = entry.usage();
+    if name.is_empty() || usage.is_empty() {
+        usage
+    } else {
+        format!(" {usage}")
+    }
+}
+
 /// Spell the invocation that opens a menu.
 ///
 /// Bare `just` opens the default menu. Named menus include the recipe name
@@ -156,7 +164,7 @@ pub fn command_help(menu: &str, name: &str, entry: &Entry, error: Option<&str>) 
     let c = Console::new(error.is_some());
     let mut out = String::new();
     let base = format!("{} ", prefix(menu));
-    let usage = format!(" {}", entry.usage());
+    let usage = usage(name, entry);
     c.header(
         &mut out,
         &[(c.grey, &base), ("1;36", name), ("1;33", &usage)],
@@ -178,11 +186,10 @@ struct Row<'a> {
 
 impl<'a> Row<'a> {
     fn new((name, entry): (&'a String, &'a Entry)) -> Self {
-        let usage = entry.usage();
         Self {
             name,
             entry,
-            width: name.width() + usize::from(!usage.is_empty()) + usage.width(),
+            width: name.width() + usage(name, entry).width(),
             count: String::new(),
         }
     }
@@ -261,6 +268,7 @@ pub fn overview(catalog: &Catalog) {
         if let Some(n) = catalog
             .branches
             .get(row.name)
+            .filter(|branch| !matches!(branch, Branch::Command(_)))
             .and_then(Branch::command_count)
         {
             column = column.max(row.width + 2 + n.to_string().len());
@@ -278,7 +286,8 @@ pub fn overview(catalog: &Catalog) {
 /// Print grouped help for a menu or a selected branch.
 ///
 /// A runnable branch gets its detailed description and an optional command
-/// hint. Stack descriptions below labels when fewer than 40 columns remain
+/// hint. So does a menu's own command, except in the project listing, where
+/// it is one row among many. Stack descriptions below labels when fewer than 40 columns remain
 /// beside the widest label. A diagnostic sends the entire listing to stderr.
 pub fn help(name: &str, menu: &Menu, error: Option<&str>, branch: &str) {
     listing(name, &sections(name, menu), error, branch);
@@ -294,9 +303,10 @@ fn listing(name: &str, sections: &[Section], error: Option<&str>, branch: &str) 
     } else {
         format!("{prefix} {branch}")
     };
+    let selected = |command: &str| command == branch && !(root && branch.is_empty());
     let hint = if sections
         .iter()
-        .any(|s| s.commands.iter().any(|row| row.name == branch))
+        .any(|s| s.commands.iter().any(|row| selected(row.name)))
     {
         " [command] [arguments]"
     } else {
@@ -348,7 +358,7 @@ fn listing(name: &str, sections: &[Section], error: Option<&str>, branch: &str) 
             let (command, entry) = (row.name, row.entry);
             let mut used = base.width() + row.width;
             if used > c.width {
-                let usage = format!(" {}", entry.usage());
+                let usage = usage(command, entry);
                 c.header(
                     &mut out,
                     &[(c.grey, base), ("1;36", command), ("1;33", &usage)],
@@ -369,7 +379,7 @@ fn listing(name: &str, sections: &[Section], error: Option<&str>, branch: &str) 
                     used = 0;
                 }
             }
-            for line in wrap(entry.description(command == branch), width) {
+            for line in wrap(entry.description(selected(command)), width) {
                 if !line.is_empty() {
                     out += &" ".repeat(indent - used);
                     out += &c.paint(c.grey, &line);
@@ -467,11 +477,17 @@ fn tree_nodes(c: &Console, catalog: &Catalog, top: bool) -> Vec<Node> {
                         children: command_nodes(
                             c,
                             heading,
-                            commands.iter().map(|(k, v)| (k.trim(), v)).collect(),
+                            commands
+                                .iter()
+                                .map(|(k, v)| (k.trim(), v))
+                                .filter(|(k, _)| !k.is_empty())
+                                .collect(),
                         ),
                     })
+                    // The menu's own command is already the label of this node.
+                    .filter(|node| !node.children.is_empty())
                     .collect(),
-                None => {
+                Some(Branch::Command(_)) | None => {
                     if !entry.help.is_empty() {
                         label += &c.paint(c.grey, &format!("  {}", entry.help));
                     }

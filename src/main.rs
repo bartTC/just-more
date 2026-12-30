@@ -124,6 +124,14 @@ fn filter_branch(menu: &mut Menu, path: &[String]) -> bool {
     true
 }
 
+/// Find the command a menu runs under its own name, declared as `[Group.""]`.
+///
+/// It runs when no longer command matches, so the menu's argument checks also
+/// cover a recipe that has no subcommands at all.
+fn root(menu: &Menu) -> Option<&Entry> {
+    menu.values().find_map(|group| group.get(""))
+}
+
 /// Pair a matched menu entry with the user arguments to forward to its recipe.
 ///
 /// The name comes from the menu even for a shorthand match. In that case the
@@ -165,10 +173,16 @@ fn match_command<'a>(menu: &'a Menu, args: &'a [String]) -> Result<Option<Select
 
 /// Run the best match or show the most specific usage available.
 ///
+/// The menu's own command receives every word that starts no other command.
 /// Only the configured recipe undergoes shell-style splitting. User arguments
 /// retain their original boundaries.
 fn dispatch(name: &str, mut menu: Menu, args: &[String]) -> Result<ExitCode> {
-    let Some(selected) = match_command(&menu, args)? else {
+    let fallback = root(&menu).map(|entry| Selection {
+        name: "",
+        entry,
+        rest: args,
+    });
+    let Some(selected) = match_command(&menu, args)?.or(fallback) else {
         let name = help_name(name, &menu);
         let topic = args.join(" ");
         if filter_branch(&mut menu, args) {
@@ -180,12 +194,13 @@ fn dispatch(name: &str, mut menu: Menu, args: &[String]) -> Result<ExitCode> {
         return Ok(ExitCode::from(2));
     };
     if let Some(error) = selected.entry.argument_error(selected.rest) {
-        render::command_help(
-            &help_name(name, &menu),
-            selected.name,
-            selected.entry,
-            Some(&error),
-        );
+        let name = help_name(name, &menu);
+        // A stray word may be a mistyped subcommand, so list the alternatives.
+        if selected.name.is_empty() && menu.values().flatten().count() > 1 {
+            render::help(&name, &menu, Some(&error), "");
+        } else {
+            render::command_help(&name, selected.name, selected.entry, Some(&error));
+        }
         return Ok(ExitCode::from(2));
     }
     let target = shlex::split(&selected.entry.recipe).ok_or("Invalid recipe quoting")?;
@@ -199,12 +214,19 @@ fn dispatch(name: &str, mut menu: Menu, args: &[String]) -> Result<ExitCode> {
 
 /// Show the menu or the most specific help available for a topic.
 ///
+/// A menu that only runs its own command has nothing to list and shows that
+/// command instead.
 /// Branches take priority over individual commands so a runnable parent can
 /// list its children. Group names are a case-insensitive fallback. An unknown
 /// topic prints the full menu with a diagnostic and sets exit status 2.
 fn show_help(name: &str, mut menu: Menu, path: &[String]) -> Result<ExitCode> {
     let topic = path.join(" ");
-    if path.is_empty() || filter_branch(&mut menu, path) {
+    if path.is_empty()
+        && menu.values().flatten().count() == 1
+        && let Some(entry) = root(&menu)
+    {
+        render::command_help(name, "", entry, None);
+    } else if path.is_empty() || filter_branch(&mut menu, path) {
         render::help(name, &menu, None, &topic);
     } else if let Some(selected) = match_command(&menu, path)? {
         render::command_help(name, selected.name, selected.entry, None);
@@ -316,7 +338,8 @@ fn run() -> Result<ExitCode> {
         args.clear();
     }
     let is_help = |arg: &String| HELP.contains(&arg.as_str());
-    if args.is_empty() || args.iter().any(is_help) {
+    let runs_bare = name != "default" && root(&menu).is_some();
+    if (args.is_empty() && !runs_bare) || args.iter().any(is_help) {
         args.retain(|arg| !is_help(arg));
         if name == "default" {
             let catalog = Recipes::dump()?.catalog(Some(menu))?;

@@ -7,6 +7,14 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A menu can run a command itself. A table with an empty command name, such
+  as `[Tests.""]`, names the recipe that bare `just test` runs. The menu
+  rejects surplus arguments, so `just test docs` fails instead of running
+  `docs` as a second recipe. A menu with only this command is listed like an
+  ordinary recipe.
+
 ## [0.3.0] - 2026-12-27
 
 ### Added

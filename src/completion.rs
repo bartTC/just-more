@@ -147,7 +147,7 @@ fn add_catalog(index: &mut Index, parent: &str, catalog: &Catalog) {
         };
         match catalog.branches.get(name) {
             Some(Branch::Module(child)) => add_catalog(index, &path, child),
-            Some(Branch::Menu(menu)) => add_menu(index, &path, menu),
+            Some(Branch::Menu(menu) | Branch::Command(menu)) => add_menu(index, &path, menu),
             Some(Branch::Completions) => {
                 index.insert(
                     path,
@@ -182,7 +182,9 @@ fn add_menu(index: &mut Index, menu: &str, entries: &Menu) {
         }
         for (name, cmd) in commands {
             let prefix = add_command(index, menu, name, cmd);
-            add_arguments(index, prefix, name, cmd);
+            // The menu's own command has no name, so describe its options by the menu.
+            let label = if name.is_empty() { menu } else { name };
+            add_arguments(index, prefix, label, cmd);
             for path in &help_paths {
                 let leaf = add_command(index, path, name, cmd);
                 index.entry(leaf).or_default();

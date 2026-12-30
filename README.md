@@ -275,6 +275,41 @@ Command paths take precedence over group headings. If no command matches,
 help looks up the group name case-insensitively. Both `just docs help checks`
 and `just docs checks -h` list the Checks group.
 
+### Let a menu run a command itself
+
+A table with an empty command name, such as `[Tests.""]`, names the recipe
+that the menu runs when no other command matches. Use it for a recipe that
+takes no arguments. `just` reads every further word as another recipe, so
+with a plain `test` recipe, `just test docs` runs the tests and then `docs`.
+As a menu, `test` rejects the extra word with status 2.
+
+```justfile
+# Run every test.
+[positional-arguments]
+[script("just-more")]
+test *args:
+    [Tests.""]
+    recipe = "_test"
+    help = "Run every test."
+
+_test:
+    @echo "Running every test"
+```
+
+```text
+$ just test docs
+Unexpected argument "docs".
+
+just test
+
+Run every test.
+```
+
+A menu with only this command is listed like an ordinary recipe, as
+`just test` without arguments. Next to other commands it makes the menu a
+runnable parent. `args` and `flags` then describe what bare `just check`
+accepts, and `just check -h` lists it with its subcommands.
+
 ## Shell completions
 
 The `completions` recipe above uses the same tree as `just help`. If you
