@@ -14,8 +14,9 @@ default *args:
     recipe = "deploy"
     help = "Ship a release."
 
-help:
-    @just default --expanded
+[positional-arguments]
+help *args:
+    @just default help "$@"
 
 [positional-arguments]
 completions *args:
@@ -38,9 +39,9 @@ lint:
 [script("just-more")]
 test *args:
     [Suites.unit]
-    recipe = "_test unit"
-    args = "[path]"
-    help = "Run the unit tests."
+    recipe = "_pytest"
+    args = "[args...]"
+    help = "Run the unit tests with pytest."
 
     [Suites.integration]
     recipe = "_test integration"
@@ -65,6 +66,10 @@ test *args:
     [Reports.report]
     recipe = "_report traces"
     help = "Open the traces of failed tests."
+
+[positional-arguments]
+_pytest *args:
+    @echo "Running pytest $*"
 
 [positional-arguments]
 _test suite *args:

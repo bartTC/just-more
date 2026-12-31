@@ -85,7 +85,7 @@ approved, implement the agreed changes and verify them.
          just ops sync [source] [dest]    Copy the data between apps.
 
      Tools ──────────────────────────────────────────────────────────────────────────
-       just help                          List every command with its description.
+       just help [command]                List every command, or explain one.
      ```
 
      The top-level commands come first, then one section per menu, then `Tools`
@@ -120,9 +120,9 @@ approved, implement the agreed changes and verify them.
   argument values, defaults, prerequisites, side effects such as overwriting
   local data, and one or two example calls. Take the content from the recipe
   body, its comments, the called script's own help and the project
-  documentation. Don't invent behavior. A menu
-  answers `-h` and `--help` itself, so `long_help` is where the flags of a
-  wrapped script have to go. Write these texts during implementation. They
+  documentation. Don't invent behavior. `just <menu> help <command>`
+  shows it. Arguments after a command, `-h` and `--help` included, go to the
+  wrapped script. Write these texts during implementation. They
   need no approval, so don't show them in the proposal.
 - For each recipe moved into a menu, recommend a single public command and a
   private implementation named `_<menu>_<action>`. If `just test` only tests
@@ -134,8 +134,9 @@ approved, implement the agreed changes and verify them.
   included. With 30 lines or fewer, bare `just` shows
   the expanded listing: put `[script("just-more")]` on the default recipe. With
   more than 30 lines, it shows the compact overview: put
-  `[script("just-more", "--overview")]` there. In both cases add a `help` recipe
-  that runs `@just default --expanded`, so `just help` lists every command. If
+  `[script("just-more", "--overview")]` there. In both cases add the README's `help`
+  recipe, which takes `*args` and runs `@just default help "$@"`, so `just help`
+  lists every command and `just help <command>` explains one. If
   the project already has a `default` or `help` recipe, keep it unchanged and
   propose the README's
   [standalone commands](https://github.com/bartTC/just-more/blob/main/README.md#configure-what-bare-just-shows)
@@ -200,7 +201,7 @@ _myapp_test:
   appropriate. Use the approved group headings and short `help`, and write
   `long_help` where needed. Use `flags` only for valid suggestions.
 - Check command collisions, including longer paths that could consume existing
-  argument values and help words such as `help` or `-h`. A variadic menu can also
+  argument values. A menu reads `help` as its first word as a request for help. A variadic menu can also
   consume a following recipe in a chained call. Where supported, an entry like
   `[Tests.""]` can keep bare `just test` runnable alongside `just test unit`.
   Check the original behavior first.
@@ -223,8 +224,8 @@ approved mapping. Check that menu targets exist, fixed arguments and signatures
 agree, and existing callers still pass the expected arguments. Check the dump
 for leftover recipes or aliases under retired names and search the repository
 for stale calls. Confirm private targets stay out of public listings. Inspect
-the new menus and every command that has `long_help` with `-h` after confirming
-they only show help.
+the new menus and every command that has `long_help` with
+`just <menu> help <command>`, which only shows help.
 Count the lines of `just-more --expanded`. If the count is now on the other side
 of 30 than in the proposal, tell me and don't change the listing for bare
 `just` yourself.

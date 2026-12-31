@@ -85,7 +85,7 @@ just
 
 `just links` and `just docs check links` are independent commands. The first
 is a regular recipe and the second belongs to the manual. Run
-`just deploy production -h` to see only the two production commands.
+`just deploy help production` to see only the two production commands.
 
 ### Start with ordinary recipes
 
@@ -170,15 +170,27 @@ Follow `just docs build pdf` through the example.
    parameter and prints `Rendering pdf`. Menu entries can call both private
    and public recipes.
 
-With no arguments, `just docs` lists the groups. Inside a menu, `help`,
-`-h` and `--help` work before or after a command path at any depth.
-These calls show the same PDF description without running the recipe.
+With no arguments, `just docs` lists the groups. To read about one command,
+put the word `help` in front of its path. Both calls show the same PDF
+description without running the recipe. The second one needs the `help`
+recipe from [the default recipe](#add-a-default-recipe) below.
 
 ```sh
 just docs help build pdf
-just docs build pdf -h
-just docs build pdf --help
+just help docs build pdf
 ```
+
+`help` is the only word a menu keeps for itself, and only as its first word.
+Everything after a command goes to the recipe unchanged, so a tool behind a
+menu keeps its own `help`, `-h` and `--help`.
+
+| Call | Result |
+| --- | --- |
+| `just docs help check` | The menu describes `check`. |
+| `just docs check help` | Runs the recipe with the chapter `help`. |
+| `just docs check -h` | Runs the recipe with the chapter `-h`. |
+| `just docs build pdf -h` | Passes `-h` to the recipe, like every word that starts with `-`. This recipe takes no such argument, so `just` reports an error. |
+| `just docs -h` | Fails, because the menu has no command `-h`. |
 
 ### Extend one branch
 
@@ -234,8 +246,9 @@ default *args:
     recipe = "ops"
     help = "Operate the cloud setup."
 
-help:
-    @just default --expanded
+[positional-arguments]
+help *args:
+    @just default help "$@"
 
 [positional-arguments]
 completions *args:
@@ -244,7 +257,7 @@ completions *args:
 
 Run `just` for a compact overview with one line for each menu. Run
 `just help` to list every public command with its arguments and a short
-description. Run `just default --tree` for the tree shown above. You can
+description, and `just help docs build pdf` to read about a single command. Run `just default --tree` for the tree shown above. You can
 [choose another listing for bare `just`](#configure-what-bare-just-shows). The heading
 `Release` is the example's own choice. `[Release.docs]`, `[Release.deploy]`
 and `[Release.ops]` place the menus under it and set their position and summary in the compact
@@ -291,7 +304,7 @@ recipe, use distinct names like `_docs_build` and `_website_build` and
 point each menu's `recipe` field at the right one.
 
 Run `just default --tree` to check that both menus still appear in the tree. Try
-`just docs build pdf` and `just deploy production -h` from the project root.
+`just docs build pdf` and `just deploy help production` from the project root.
 The directory and file names add no words to either command. Use a
 [native module](#menus-in-native-modules) when you want an extra command
 prefix.
@@ -299,7 +312,7 @@ prefix.
 ### Menus in native modules
 
 For a menu in a Just module, help includes the module path. For example,
-`just api docs build pdf -h` shows `just api docs build pdf`. If multiple
+`just api docs help build pdf` shows `just api docs build pdf`. If multiple
 modules define identical menus with the same name, add
 `export JUST_MORE_MODULE := module_path()` to each module's Justfile to
 identify the active one. This also skips the lookup during help requests.
@@ -343,20 +356,21 @@ such as `"Getting started"` as a single argument.
 | --- | --- |
 | `recipe` | Target recipe and any fixed arguments, e.g. `"_render pdf"`. |
 | `help` | Short description for menus and shell completions. Keep it to one line, preferably 80 characters at most. |
-| `long_help` | Optional detailed text for `help`, `-h` and `--help`, of any length and with several paragraphs if needed. Falls back to `help` if missing or blank. |
+| `long_help` | Optional detailed text for `help`, of any length and with several paragraphs if needed. Falls back to `help` if missing or blank. |
 | `args` | Optional usage text. Use `<required>`, `[optional]`, `<values...>` (one or more) or `[values...]` (zero or more). |
 | `flags` | Optional literal suggestions, e.g. `["fast", "verbose"]`. |
 | `shorthand` | Optional regular expression matching a single argument as an alias. |
 
 The menu checks argument counts. If an argument is missing or unexpected,
 `just-more` identifies it and shows help for that command. Target recipes
-validate the values.
+validate the values. Words that start with `-`, such as `--verbose` or `-h`, are never
+counted as unexpected. They always reach the recipe.
 Detailed help preserves paragraphs and wraps at 80 columns or the terminal
 width, whichever is smaller. If the command also has subcommands, only the
 requested command expands. Its children keep their short descriptions.
 Command paths take precedence over group headings. If no command matches,
-help looks up the group name case-insensitively. Both `just docs help checks`
-and `just docs checks -h` list the Checks group.
+help looks up the group name case-insensitively. `just docs help checks`
+lists the Checks group.
 
 ### Group commands or leave them ungrouped
 
@@ -448,7 +462,12 @@ Run every test.
 A menu with only this command is listed like an ordinary recipe, as
 `just test` without arguments. Next to other commands it makes the menu a
 runnable parent. `args` and `flags` then describe what bare `just check`
-accepts, and `just check -h` lists it with its subcommands.
+accepts, and `just check help` lists it with its subcommands.
+
+The first word after such a menu can be a subcommand, `help` or an argument
+of the menu's own command. Put `--` in front to make it an argument:
+`just check -- help` runs the menu's own command with the argument `help`.
+A leading `--` works after every command and is not passed on.
 
 ### Keep an old command name
 
@@ -476,8 +495,8 @@ _test_py *args:
 ```
 
 `just pytest -k name` and `just test py -k name` run the same recipe with the
-same arguments. They differ in one point. The alias bypasses the menu, so
-`just pytest -h` passes `-h` on to pytest, while `just test py -h` shows the
+same arguments. That includes `-h`: both `just pytest -h` and
+`just test py -h` pass it on to pytest. `just test help py` shows the
 menu's help.
 
 The listings show public aliases in their own `Aliases` section. To keep an
@@ -506,7 +525,7 @@ Both measurements include looking up the menu’s module path in the Justfile.
 | `just-more` reading the prepared `docs` menu | 5.0 ms |
 | `just` discovering recipes and showing the compact overview | 8.8 ms |
 | `just docs` | 8.7 ms |
-| `just docs build pdf -h` | 8.7 ms |
+| `just docs help build pdf` | 8.7 ms |
 | `just help` showing the expanded listing | 14.5 ms |
 | `just _render pdf` directly | 5.6 ms |
 | `just docs build pdf` through the menu | 11.0 ms |
@@ -532,11 +551,11 @@ root. `just demo` builds the CLI and runs the example with that binary.
 just demo
 just demo help
 just demo links
-just demo deploy production -h
+just demo deploy help production
 just demo deploy production prepare
 just demo docs
-just demo docs build -h
-just demo docs build pdf -h
+just demo docs help build
+just demo help docs build pdf
 just demo docs build pdf
 just demo docs check "Getting started"
 ```

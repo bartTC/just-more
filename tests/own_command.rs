@@ -101,9 +101,12 @@ fn menu_with_only_its_own_command_rejects_arguments() {
         "{error}"
     );
     assert!(!error.contains("Rendering"));
-    let help = just(&dir, &["test", "-h"]);
+    let help = just(&dir, &["test", "help"]);
     assert_eq!(help, "just test\n\nRun every test.\n");
-    assert_eq!(help, just(&dir, &["test", "help"]));
+    // The flag is the recipe's, which takes no arguments, so `just` reports it.
+    let out = invoke(&dir, &["test", "-h"]);
+    assert!(!out.status.success() && out.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("does not contain recipe `-h`"));
 }
 
 #[test]
@@ -143,7 +146,7 @@ fn own_command_runs_beside_subcommands() {
         "{error}"
     );
     assert!(error.contains("just check types "));
-    let help = just(&dir, &["check", "-h"]);
+    let help = just(&dir, &["check", "help"]);
     assert!(help.starts_with("just check [command] [arguments]\n"));
     assert!(help.contains("  just check [fast] [path]   Check everything, or only one path."));
     let expanded = just(&dir, &["default", "--expanded"]);

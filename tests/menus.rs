@@ -78,7 +78,7 @@ fn plain_recipes_and_nested_menus_share_the_example() {
         just(&["deploy", "production", "prepare"]),
         "Preparing production\n"
     );
-    let production = just(&["deploy", "production", "-h"]);
+    let production = just(&["deploy", "help", "production"]);
     assert!(production.contains("production publish"));
     assert!(!production.contains("staging"));
     for shell in ["fish", "zsh"] {
@@ -129,19 +129,18 @@ fn overview_tree_and_group_help() {
     assert!(menus.contains("just deploy"));
     assert!(!menus.contains("just test"));
     let group = just(&["docs", "help", "checks"]);
-    assert_eq!(group, just(&["docs", "Checks", "--help"]));
-    assert_eq!(group, just(&["docs", "-h", "checks"]));
+    assert_eq!(group, just(&["docs", "help", "Checks"]));
     assert!(group.contains("check links"));
     assert!(!group.contains("build html"));
 }
 
 #[test]
 fn intermediate_help_only_lists_descendants() {
-    let branch = just(&["docs", "build", "-h"]);
+    let branch = just(&["docs", "help", "build"]);
     assert!(branch.contains("just docs build html"));
     assert!(branch.contains("just docs build pdf"));
     assert!(!branch.contains("check"));
-    let leaf = just(&["docs", "build", "html", "--help"]);
+    let leaf = just(&["docs", "help", "build", "html"]);
     assert_eq!(
         leaf.trim(),
         "just docs build html\n\nBuild the HTML manual."
@@ -152,17 +151,15 @@ fn intermediate_help_only_lists_descendants() {
 fn long_help_is_only_shown_for_the_requested_command() {
     for args in [
         &["docs"][..],
-        &["docs", "build", "-h"],
         &["docs", "help", "build"],
+        &["help", "docs", "build"],
     ] {
         let menu = just(args);
         assert!(menu.contains("Build the PDF manual."));
         assert!(!menu.contains("offline reading"));
     }
-    let detail = just(&["docs", "build", "pdf", "-h"]);
-    assert_eq!(detail, just(&["docs", "help", "build", "pdf"]));
-    assert_eq!(detail, just(&["docs", "build", "pdf", "help"]));
-    assert_eq!(detail, just(&["docs", "build", "pdf", "--help"]));
+    let detail = just(&["docs", "help", "build", "pdf"]);
+    assert_eq!(detail, just(&["help", "docs", "build", "pdf"]));
     assert!(detail.starts_with("just docs build pdf\n\nBuild a single PDF"));
     assert!(detail.contains("printing.\n\nTo check for broken links"));
     assert!(!detail.contains("Build the PDF manual."));
@@ -171,7 +168,7 @@ fn long_help_is_only_shown_for_the_requested_command() {
 
 #[test]
 fn runnable_parents_list_children_and_use_the_longest_match() {
-    let help = just(&["docs", "check", "--help"]);
+    let help = just(&["docs", "help", "check"]);
     assert!(help.contains("just docs check <chapter>"));
     assert!(help.contains("just docs check links"));
     assert_eq!(just(&["docs", "check", "links"]), "Checking links\n");
@@ -231,7 +228,7 @@ fn shell_snapshots_only_expose_public_names() {
 fn expanded_lists_full_commands_and_only_short_descriptions() {
     let expanded = just(&["help"]);
     assert_eq!(expanded, just(&["default", "--expanded"]));
-    assert_eq!(just(&[]), just(&["default", "-h"]));
+    assert_eq!(expanded, just(&["default", "help"]));
     assert!(expanded.starts_with("just <command> [arguments]\n\n  just build "));
     for text in [
         "Docs ─",

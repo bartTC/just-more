@@ -122,7 +122,15 @@ render(
     run("just test unit"),
 )
 render(
+    "just-more-arguments",
+    "Everything after a command goes to its recipe, help flags included",
+    run("just test unit -k login -x"),
+    run("just test unit --help"),
+    run("just test unit help"),
+    run("just test help unit"),
+)
+render(
     "just-more-help",
-    "A command can explain itself in as many paragraphs as it needs",
-    run("just test e2e -h"),
+    "Put help in front of a command to read its long help",
+    run("just test help e2e"),
 )

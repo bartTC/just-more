@@ -340,6 +340,12 @@ impl Recipes {
                     entry.help = "List every command with its description.".into();
                     tools.shift_insert(0, name.clone(), entry);
                 }
+                Some("@just default help \"$@\"") => {
+                    catalog.branches.insert(name.clone(), Branch::Help);
+                    entry.help = "List every command, or explain one.".into();
+                    entry.args = "[command]".into();
+                    tools.shift_insert(0, name.clone(), entry);
+                }
                 Some("@just default --tree" | "@just-more --tree") => {
                     catalog.branches.insert(name.clone(), Branch::Help);
                     entry.help = "Show the complete command tree with arguments.".into();

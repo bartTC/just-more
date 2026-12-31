@@ -50,7 +50,7 @@ bench: build
     just --dump --dump-format json | \
         jq -er '.recipes.docs.body | map(join("")) | join("\n")' > ../target/bench/docs
     hyperfine -N --style none --warmup 5 --runs 100 --export-json ../target/bench/results.json \
-        'just-more ../target/bench/docs' 'just' 'just docs' 'just docs build pdf -h' \
+        'just-more ../target/bench/docs' 'just' 'just docs' 'just docs help build pdf' \
         'just help' 'just _render pdf' 'just docs build pdf'
     jq -r '.results[] | (.median // .summary.time_wall_clock.median) as $seconds |
         "\(($seconds * 10000 | round) / 10) ms\t\(.command)"' ../target/bench/results.json

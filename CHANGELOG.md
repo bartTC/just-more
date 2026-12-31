@@ -7,6 +7,30 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Only the word `help` asks a menu for help, and only as the first word:
+  `just docs help build pdf`. A menu no longer answers `-h` and `--help`,
+  and no longer looks for `help` after a command. Everything after a command
+  goes to its recipe unchanged, so `just test py -h` and
+  `just test py -k help` reach pytest. `just docs build pdf -h` used to show the menu's
+  help and now passes `-h` to the recipe.
+- A word that starts with `-` is never an unexpected argument. Flags such as
+  `--verbose` reach the recipe even when the command declares no arguments.
+  Other surplus words are still rejected.
+- The recommended `help` recipe now takes arguments and runs
+  `@just default help "$@"`. A `help` recipe that runs
+  `@just default --expanded` or `@just default --tree` keeps working, but
+  takes no command.
+
+### Added
+
+- `just help <command>` explains a command from the project root, through
+  modules and menus: `just help docs build pdf` shows the same as
+  `just docs help build pdf`. Shell completions offer the same paths.
+- A leading `--` after a command marks the rest as arguments and is not
+  passed on. `just check -- help` hands `help` to a menu's own command.
+
 ## [0.5.0] - 2026-12-31
 
 ### Changed

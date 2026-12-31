@@ -65,7 +65,7 @@ _render:
             .args(args);
         cmd
     };
-    for args in [&[][..], &["build", "-h"], &["help", "build", "pdf"]] {
+    for args in [&[][..], &["help", "build"], &["help", "build", "pdf"]] {
         assert!(stdout(&mut run(args)).contains("just api v2 docs build pdf"));
     }
     let error = run(&["typo"]).output().unwrap();
@@ -78,7 +78,7 @@ _render:
         format!("export JUST_MORE_MODULE := module_path()\n{docs}"),
     )
     .unwrap();
-    assert!(stdout(&mut run(&["build", "pdf", "-h"])).starts_with("just api v2 docs build pdf"));
+    assert!(stdout(&mut run(&["help", "build", "pdf"])).starts_with("just api v2 docs build pdf"));
 }
 
 #[test]
@@ -104,11 +104,7 @@ fn every_level_limits_help_to_whole_words_in_its_branch() {
     let path = ["deploy", "region", "eu", "blue", "publish", "preview"];
     for depth in 0..=path.len() {
         let args = &path[..depth];
-        let text = stdout(cloud(args).arg("-h"));
-        for alias in ["help", "-h", "--help"] {
-            assert_eq!(text, stdout(cloud(&[alias]).args(args)));
-            assert_eq!(text, stdout(cloud(args).arg(alias)));
-        }
+        let text = stdout(cloud(&["help"]).args(args));
         assert!(text.contains("just cloud deploy region eu blue publish preview <name>"));
         assert_eq!(text.contains("just cloud version"), depth == 0);
         assert_eq!(text.contains("Deploy all regions."), depth <= 1);
@@ -131,7 +127,7 @@ fn every_level_limits_help_to_whole_words_in_its_branch() {
     assert!(tree.contains("deploy region eu blue publish preview <name>"));
     assert!(!tree.contains("_echo"));
     assert!(!tree.contains("Preview the named release"));
-    let detail = stdout(cloud(&path).args(["two words", "--help"]));
+    let detail = stdout(cloud(&["help"]).args(path));
     assert!(detail.contains("Preview the named release"));
     assert!(detail.lines().all(|line| line.width() <= 80));
 }
@@ -163,8 +159,8 @@ fn longest_match_keeps_user_arguments_intact_and_rejects_bad_arity() {
 fn shorthand_matches_only_a_complete_argument() {
     assert_eq!(stdout(&mut cloud(&["v12.3"])), "version\nv12.3\n");
     assert_eq!(
-        stdout(&mut cloud(&["v12.3", "-h"])),
-        stdout(&mut cloud(&["version", "--help"]))
+        stdout(&mut cloud(&["help", "v12.3"])),
+        stdout(&mut cloud(&["help", "version"]))
     );
     for args in [&["v12.3x"][..], &["v12.3", "extra"]] {
         assert_eq!(cloud(args).output().unwrap().status.code(), Some(2));
@@ -174,10 +170,10 @@ fn shorthand_matches_only_a_complete_argument() {
 #[test]
 fn narrow_terminals_wrap_long_words_and_preserve_paragraphs() {
     let text =
-        stdout(cloud(&["deploy", "region", "eu", "blue", "publish", "-h"]).env("COLUMNS", "32"));
+        stdout(cloud(&["help", "deploy", "region", "eu", "blue", "publish"]).env("COLUMNS", "32"));
     assert!(text.lines().all(|line| line.width() <= 32), "{text}");
     assert!(text.contains("tests.\n\n    This operation"));
-    let tiny = stdout(cloud(&["version", "--help"]).env("COLUMNS", "6"));
+    let tiny = stdout(cloud(&["help", "version"]).env("COLUMNS", "6"));
     assert!(tiny.lines().all(|line| line.width() <= 6), "{tiny}");
     assert!(tiny.contains("versio\nn."));
 }

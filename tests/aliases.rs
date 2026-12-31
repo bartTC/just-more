@@ -64,12 +64,13 @@ fn the_old_name_and_the_menu_command_run_the_same_recipe() {
 }
 
 #[test]
-fn only_the_menu_command_answers_help() {
+fn flags_reach_the_recipe_under_both_names() {
     let dir = project();
     assert_eq!(just(&dir, &["pytest", "-h"]), "pytest -h\n");
-    let help = just(&dir, &["test", "py", "-h"]);
+    assert_eq!(just(&dir, &["test", "py", "-h"]), "pytest -h\n");
+    let help = just(&dir, &["test", "help", "py"]);
     assert!(help.contains("Run the Python tests."), "{help}");
-    assert!(!help.contains("pytest -h"), "{help}");
+    assert!(!help.contains("pytest"), "{help}");
 }
 
 #[test]

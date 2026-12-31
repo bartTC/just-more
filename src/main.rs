@@ -8,7 +8,7 @@ mod catalog;
 mod completion;
 mod render;
 
-use catalog::Recipes;
+use catalog::{Branch, Recipes};
 use indexmap::IndexMap;
 use regex::Regex;
 use serde::Deserialize;
@@ -69,10 +69,12 @@ fn collect_group(menu: &mut Menu, heading: &str, table: toml::Table) -> Result<(
     Ok(())
 }
 
-/// Recognize help requests anywhere in a menu invocation.
+/// Ask for help with the first word after a menu's name.
 ///
-/// Completion offers the same command paths after each spelling.
-const HELP: [&str; 3] = ["help", "-h", "--help"];
+/// Every later word belongs to the command, so a recipe receives its own
+/// `help`, `-h` and `--help` untouched. Completion offers the command paths
+/// after this word.
+const HELP: &str = "help";
 
 /// Describe a command under its public menu name.
 ///
@@ -127,7 +129,8 @@ impl Entry {
     ///
     /// Slots beginning with `<` are required. Each flag adds one optional slot
     /// and an ellipsis removes the upper bound. The target recipe validates
-    /// the actual values.
+    /// the actual values. A word that starts with `-` is never surplus. It
+    /// cannot start another recipe, so it always reaches this one.
     fn argument_error(&self, args: &[String]) -> Option<String> {
         let slots = self.args.split_whitespace();
         let mut required = slots.clone().filter(|s| s.starts_with('<'));
@@ -137,7 +140,9 @@ impl Entry {
         if self.args.contains("...") {
             return None;
         }
-        args.get(slots.count() + self.flags.len())
+        args.iter()
+            .filter(|arg| !arg.starts_with('-'))
+            .nth(slots.count() + self.flags.len())
             .map(|extra| format!("Unexpected argument {extra:?}."))
     }
 }
@@ -233,7 +238,12 @@ fn dispatch(name: &str, mut menu: Menu, args: &[String]) -> Result<ExitCode> {
         }
         return Ok(ExitCode::from(2));
     };
-    if let Some(error) = selected.entry.argument_error(selected.rest) {
+    // A leading `--` marks the rest as recipe arguments, whatever they spell.
+    let rest = match selected.rest {
+        [first, rest @ ..] if first == "--" => rest,
+        rest => rest,
+    };
+    if let Some(error) = selected.entry.argument_error(rest) {
         let name = help_name(name, &menu);
         // A stray word may be a mistyped subcommand, so list the alternatives.
         if selected.name.is_empty() && menu.values().flatten().count() > 1 {
@@ -247,7 +257,7 @@ fn dispatch(name: &str, mut menu: Menu, args: &[String]) -> Result<ExitCode> {
     Err(Command::new("just")
         .arg("--")
         .args(target)
-        .args(selected.rest)
+        .args(rest)
         .exec()
         .into())
 }
@@ -286,6 +296,25 @@ fn show_help(name: &str, mut menu: Menu, path: &[String]) -> Result<ExitCode> {
         render::help(name, &menu, None, "");
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// Answer `just help <path>` from the project root.
+///
+/// Follow the path through modules to a menu and let that menu answer for
+/// the remaining words, as `just <menu> help` does. Anything else is a
+/// recipe or a group of the listing the path stopped in.
+fn project_help(mut catalog: catalog::Catalog, path: &[String]) -> Result<ExitCode> {
+    for (depth, word) in path.iter().enumerate() {
+        match catalog.branches.shift_remove(word) {
+            Some(Branch::Module(module)) if depth + 1 < path.len() => catalog = module,
+            Some(Branch::Menu(menu) | Branch::Command(menu)) => {
+                return show_help(&path[..=depth].join(" "), menu, &path[depth + 1..]);
+            }
+            _ if depth == 0 => break,
+            _ => return show_help(&path[..depth].join(" "), catalog.overview, &path[depth..]),
+        }
+    }
+    show_help("default", catalog.overview, path)
 }
 
 /// Resolve the command prefix only for help and diagnostics. An explicit
@@ -335,7 +364,8 @@ impl View {
 /// so the calling shell observes the recipe's exit status and signals directly.
 fn run() -> Result<ExitCode> {
     let mut argv = env::args().skip(1);
-    let Some(path) = argv.next().filter(|arg| !HELP.contains(&arg.as_str())) else {
+    let usage = [HELP, "-h", "--help"];
+    let Some(path) = argv.next().filter(|arg| !usage.contains(&arg.as_str())) else {
         println!("just-more <recipe-file> [command] [arguments...]");
         println!("just-more --expanded | --overview | --tree");
         println!("just-more --completions <fish|zsh>");
@@ -382,18 +412,19 @@ fn run() -> Result<ExitCode> {
         view = selected;
         args.clear();
     }
-    let is_help = |arg: &String| HELP.contains(&arg.as_str());
+    let asks_help = args.first().is_some_and(|arg| arg == HELP);
     let runs_bare = name != "default" && root(&menu).is_some();
-    if (args.is_empty() && !runs_bare) || args.iter().any(is_help) {
-        args.retain(|arg| !is_help(arg));
+    if asks_help || (args.is_empty() && !runs_bare) {
+        let topic = args.get(1..).unwrap_or_default();
         if name == "default" {
             let catalog = Recipes::dump()?.catalog(Some(menu))?;
-            if args.is_empty() {
-                return Ok(view.show(&catalog));
-            }
-            return show_help(name, catalog.overview, &args);
+            return match topic {
+                [] if asks_help => Ok(View::Expanded.show(&catalog)),
+                [] => Ok(view.show(&catalog)),
+                _ => project_help(catalog, topic),
+            };
         }
-        return show_help(&help_name(name, &menu), menu, &args);
+        return show_help(&help_name(name, &menu), menu, topic);
     }
     dispatch(name, menu, &args)
 }

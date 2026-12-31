@@ -125,7 +125,17 @@ fn add_arguments(index: &mut Index, prefix: String, name: &str, entry: &Entry) {
 /// after `just`.
 fn suggestions(catalog: &Catalog) -> Index {
     let mut index = Index::new();
-    add_catalog(&mut index, "", catalog);
+    // A help recipe that takes a command answers for every menu in the project.
+    let helpers: Vec<_> = catalog
+        .overview
+        .values()
+        .flatten()
+        .filter(|(name, entry)| {
+            matches!(catalog.branches.get(*name), Some(Branch::Help)) && !entry.args.is_empty()
+        })
+        .map(|(name, _)| name.clone())
+        .collect();
+    add_catalog(&mut index, "", catalog, &helpers);
     index
 }
 
@@ -133,9 +143,20 @@ fn suggestions(catalog: &Catalog) -> Index {
 ///
 /// Modules extend the path recursively and menus supply their own commands.
 /// The completion helper offers shell names. Ordinary recipes leave further
-/// argument completion to `just`.
-fn add_catalog(index: &mut Index, parent: &str, catalog: &Catalog) {
+/// argument completion to `just`. After a project help recipe, the same
+/// path leads to the menus and nothing else.
+fn add_catalog(index: &mut Index, parent: &str, catalog: &Catalog, helpers: &[String]) {
     for (name, entry) in catalog.overview.values().flatten() {
+        if let Some(Branch::Module(_) | Branch::Menu(_) | Branch::Command(_)) =
+            catalog.branches.get(name)
+        {
+            for helper in helpers {
+                index
+                    .entry(format!("{helper} {parent}").trim_end().to_owned())
+                    .or_default()
+                    .insert(name.clone(), shorten(&entry.help));
+            }
+        }
         index
             .entry(parent.to_owned())
             .or_default()
@@ -146,8 +167,10 @@ fn add_catalog(index: &mut Index, parent: &str, catalog: &Catalog) {
             format!("{parent} {name}")
         };
         match catalog.branches.get(name) {
-            Some(Branch::Module(child)) => add_catalog(index, &path, child),
-            Some(Branch::Menu(menu) | Branch::Command(menu)) => add_menu(index, &path, menu),
+            Some(Branch::Module(child)) => add_catalog(index, &path, child, helpers),
+            Some(Branch::Menu(menu) | Branch::Command(menu)) => {
+                add_menu(index, &path, menu, helpers);
+            }
             Some(Branch::Completions) => {
                 index.insert(
                     path,
@@ -162,16 +185,18 @@ fn add_catalog(index: &mut Index, parent: &str, catalog: &Catalog) {
     }
 }
 
-/// Index runnable command paths and the topics accepted by each help alias.
+/// Index runnable command paths and the topics accepted after each way to ask for help.
 ///
 /// Group headings are valid only in help paths. Help follows commands down
 /// to their leaves without suggesting the arguments used to run them.
-fn add_menu(index: &mut Index, menu: &str, entries: &Menu) {
+fn add_menu(index: &mut Index, menu: &str, entries: &Menu, helpers: &[String]) {
     index
         .entry(menu.to_owned())
         .or_default()
-        .insert("help".into(), "Show help for a command or group".into());
-    let help_paths = HELP.map(|alias| format!("{menu} {alias}"));
+        .insert(HELP.into(), "Show help for a command or group".into());
+    let help_paths: Vec<_> = std::iter::once(format!("{menu} {HELP}"))
+        .chain(helpers.iter().map(|helper| format!("{helper} {menu}")))
+        .collect();
     for (group, commands) in entries {
         for path in &help_paths {
             index

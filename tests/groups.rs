@@ -187,7 +187,7 @@ fn help_finds_a_nested_group_by_name_or_path() {
     let data = just(&dir, &["ops", "help", "data"]);
     assert!(data.contains("AWS › Data ─"), "{data}");
     assert!(!data.contains("templates"), "{data}");
-    assert_eq!(just(&dir, &["ops", "aws", "data", "-h"]), data);
+    assert_eq!(just(&dir, &["ops", "help", "aws", "data"]), data);
 
     let aws = just(&dir, &["ops", "help", "AWS"]);
     assert!(aws.contains("templates") && aws.contains("sync"), "{aws}");
@@ -201,7 +201,7 @@ fn help_finds_a_nested_group_by_name_or_path() {
 #[test]
 fn ungrouped_commands_come_first_and_empty_groups_leave_no_heading() {
     let dir = project();
-    let menu = just(&dir, &["tools", "-h"]);
+    let menu = just(&dir, &["tools", "help"]);
     assert!(
         menu.find("just tools late").unwrap() < menu.find("Network › Only").unwrap(),
         "{menu}"

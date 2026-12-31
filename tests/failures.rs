@@ -56,11 +56,11 @@ fn usage_errors_go_to_stderr() {
         ),
         (
             &["docs", "unknown", "-h"],
-            "Unknown command or group \"unknown\".",
+            "Unknown command \"unknown -h\".",
         ),
         (
             &["docs", "--help", "unknown"],
-            "Unknown command or group \"unknown\".",
+            "Unknown command \"--help unknown\".",
         ),
         (&["completions", "bash"], "Usage: just completions fish"),
         (
@@ -115,7 +115,7 @@ fn invalid_shorthand_is_rejected_for_help_and_dispatch() {
         "[Tools.version]\nrecipe = '_unused'\nhelp = 'Version'\nshorthand = '['",
     )
     .unwrap();
-    for args in [&["v1"][..], &["v1", "-h"]] {
+    for args in [&["v1"][..], &["help", "v1"]] {
         let out = Command::new(BIN).arg(&recipe).args(args).output().unwrap();
         assert_eq!(out.status.code(), Some(1));
         assert!(String::from_utf8_lossy(&out.stderr).contains("regex parse error"));

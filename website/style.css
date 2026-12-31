@@ -179,6 +179,7 @@ h1 {
 
 .mode {
   height: 46px;
+  white-space: nowrap;
   padding: 0 18px;
   border-right: 2px solid var(--ink);
   gap: 10px;
@@ -527,14 +528,20 @@ footer a:hover {
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 600px) {
   .mode {
     flex: 1;
-    padding: 0 4px;
+    padding: 0 2px;
   }
 
   .mode:before {
     display: none;
+  }
+}
+
+@media (max-width: 400px) {
+  .mode {
+    font-size: 11px;
   }
 }
 

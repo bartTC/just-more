@@ -104,7 +104,7 @@ fn menus_behind_a_launcher_list_and_run_their_commands() {
     assert!(menu.contains("  just deploy staging "), "{menu}");
     assert_eq!(just(&dir, &["deploy", "staging"]), "Deploying to staging\n");
     assert_eq!(just(&dir, &["docs", "html"]), "Rendering HTML\n");
-    let help = just(&dir, &["deploy", "production", "-h"]);
+    let help = just(&dir, &["deploy", "help", "production"]);
     assert_eq!(help, "just deploy production\n\nDeploy to production.\n");
 }
 

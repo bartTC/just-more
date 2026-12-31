@@ -138,6 +138,7 @@
             <button class="mode" aria-controls="overview" aria-pressed="true">Overview</button>
             <button class="mode" aria-controls="expanded" aria-pressed="false">Expanded</button>
             <button class="mode" aria-controls="menu" aria-pressed="false">Menu</button>
+            <button class="mode" aria-controls="arguments" aria-pressed="false">Arguments</button>
             <button class="mode" aria-controls="help" aria-pressed="false">Help</button>
             <button class="zoom" aria-label="Enlarge screenshot" title="Enlarge screenshot">
               <svg
@@ -184,7 +185,7 @@
               hidden
             >
               <img
-                alt="just test lists unit [path], integration and e2e [browser] under Suites, and coverage and report under Reports. Running just test unit prints Running the unit tests."
+                alt="just test lists unit [args...], integration and e2e [browser] under Suites, and coverage and report under Reports. Running just test unit prints Running pytest."
                 width="2208"
                 height="1102"
                 src="images/just-more-menu.png"
@@ -192,10 +193,23 @@
             </button>
             <button id="help" class="shot" aria-label="Enlarge the command help screenshot" hidden>
               <img
-                alt="just test e2e -h shows three paragraphs of help: what the end-to-end tests do, how to pick a browser, and where a failed test leaves its screenshot and trace."
+                alt="just test help e2e shows the long help of the command: what the end-to-end tests do, how to pick a browser, and where a failed test leaves its screenshot and trace."
                 width="2208"
                 height="1102"
                 src="images/just-more-help.png"
+              />
+            </button>
+            <button
+              id="arguments"
+              class="shot"
+              aria-label="Enlarge the forwarded arguments screenshot"
+              hidden
+            >
+              <img
+                alt="just test unit -k login -x prints Running pytest -k login -x. just test unit --help prints Running pytest --help, and just test unit help prints Running pytest help. Only just test help unit shows the menu's own description of the command."
+                width="2208"
+                height="1102"
+                src="images/just-more-arguments.png"
               />
             </button>
           </div>
@@ -219,8 +233,8 @@
                 <small aria-hidden="true">02</small>
               </h3>
               <p>
-                The <code>-h</code> flag lists subcommands or shows detailed help for a single
-                command.
+                Put <code>help</code> in front of a command to list its subcommands or read its
+                detailed help.
               </p>
             </li>
             <li>

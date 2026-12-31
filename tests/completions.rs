@@ -54,12 +54,13 @@ fn fish_data_includes_each_level_and_stops_at_leaves() {
     assert_eq!(choices("cloud deploy region"), ["eu", "us"]);
     assert_eq!(choices("cloud deploy region eu"), ["blue", "blueberry"]);
     let blue = "cloud deploy region eu blue";
-    for alias in ["help", "-h", "--help"] {
-        let prefix = format!("cloud {alias}");
-        assert_eq!(choices(&prefix), ["deploy", "reports", "version"]);
-        let publish = format!("{prefix} deploy region eu blue publish");
-        assert_eq!(choices(&publish), ["preview"]);
-        assert_eq!(choices(&format!("{publish} preview")), [""]);
+    assert_eq!(choices("cloud help"), ["deploy", "reports", "version"]);
+    let publish = "cloud help deploy region eu blue publish";
+    assert_eq!(choices(publish), ["preview"]);
+    assert_eq!(choices(&format!("{publish} preview")), [""]);
+    // The flags belong to the recipes, and this help recipe takes no command.
+    for prefix in ["cloud -h", "cloud --help", "help", "help cloud"] {
+        assert!(choices(prefix).is_empty(), "{prefix}");
     }
     assert_eq!(choices(blue), ["publish", "status"]);
     assert_eq!(
