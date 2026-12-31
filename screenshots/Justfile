@@ -15,7 +15,7 @@ default *args:
     help = "Ship a release."
 
 help:
-    @just default --tree
+    @just default --expanded
 
 [positional-arguments]
 completions *args:
@@ -77,15 +77,19 @@ _report kind:
 [positional-arguments]
 [script("just-more")]
 deploy *args:
+    [status]
+    recipe = "_deploy 'Checking the environments'"
+    help = "Show which release runs where."
+
     [Environments.staging]
     recipe = "_deploy 'Deploying to staging'"
     help = "Deploy to staging."
 
-    [Environments."production prepare"]
+    [Environments.Production."production prepare"]
     recipe = "_deploy 'Preparing production'"
     help = "Prepare the production release."
 
-    [Environments."production publish"]
+    [Environments.Production."production publish"]
     recipe = "_deploy 'Publishing to production'"
     help = "Publish the production release."
 

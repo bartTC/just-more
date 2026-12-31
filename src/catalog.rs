@@ -159,19 +159,19 @@ impl Recipe {
 ///
 /// Menus and modules expose children. A menu that only runs its own command
 /// is listed like an ordinary recipe but keeps the menu's help and argument
-/// checks. The tree and completion helpers have their own completion rules
+/// checks. The help and completion helpers have their own completion rules
 /// and stay out of the rendered command tree.
 pub enum Branch {
     Menu(Menu),
     Command(Menu),
     Module(Catalog),
-    Tree,
+    Help,
     Completions,
 }
 
 impl Branch {
     /// Count runnable paths, including runnable parents but excluding headings
-    /// and the tree and completion helpers.
+    /// and the help and completion helpers.
     pub fn command_count(&self) -> Option<usize> {
         match self {
             Self::Menu(menu) => Some(menu.values().map(IndexMap::len).sum()),
@@ -187,7 +187,7 @@ impl Branch {
                     })
                     .sum(),
             ),
-            Self::Tree | Self::Completions => None,
+            Self::Help | Self::Completions => None,
         }
     }
 }
@@ -335,8 +335,13 @@ impl Recipes {
                 _ => None,
             };
             match command {
+                Some("@just default --expanded" | "@just-more --expanded") => {
+                    catalog.branches.insert(name.clone(), Branch::Help);
+                    entry.help = "List every command with its description.".into();
+                    tools.shift_insert(0, name.clone(), entry);
+                }
                 Some("@just default --tree" | "@just-more --tree") => {
-                    catalog.branches.insert(name.clone(), Branch::Tree);
+                    catalog.branches.insert(name.clone(), Branch::Help);
                     entry.help = "Show the complete command tree with arguments.".into();
                     tools.shift_insert(0, name.clone(), entry);
                 }

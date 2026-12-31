@@ -35,7 +35,7 @@ for release notes.
 ### What the example contains
 
 Save the [example Justfile](https://raw.githubusercontent.com/bartTC/just-more/main/example/Justfile) as `Justfile` in an empty
-directory and run `just help` there. The ordinary recipes appear first.
+directory and run `just default --tree` there. The ordinary recipes appear first.
 Under **Release**, a heading the example chose itself, `docs`, `deploy` and
 `ops` each have their own subcommands.
 The example only prints what it would do.
@@ -219,15 +219,17 @@ default *args:
     help = "Operate the cloud setup."
 
 help:
-    @just default --tree
+    @just default --expanded
 
 [positional-arguments]
 completions *args:
     @just default --completions "$@"
 ```
 
-Run `just` to list every public command with its arguments and a short
-description. Run `just help` for the tree shown above. The heading
+Run `just` or `just help` to list every public command with its arguments and
+a short description. `just help` keeps showing that listing when you later
+[choose a shorter one for bare `just`](#configure-what-bare-just-shows). Run
+`just default --tree` for the tree shown above. The heading
 `Release` is the example's own choice. `[Release.docs]`, `[Release.deploy]`
 and `[Release.ops]` place the menus under it and set their position and summary in the compact
 overview. A menu you don't list there still appears, under the default heading
@@ -272,7 +274,7 @@ and helpers in the root file. If two menus each need their own build
 recipe, use distinct names like `_docs_build` and `_website_build` and
 point each menu's `recipe` field at the right one.
 
-Run `just help` to check that both menus still appear in the tree. Try
+Run `just default --tree` to check that both menus still appear in the tree. Try
 `just docs build pdf` and `just deploy production -h` from the project root.
 The directory and file names add no words to either command. Use a
 [native module](#menus-in-native-modules) when you want an extra command
@@ -308,7 +310,7 @@ Use `[script("just-more", "--tree")]` for the tree.
 
 To override the setting once, run `just default --expanded`,
 `just default --overview` or `just default --tree`. The example's
-`just help` always shows the tree. `just docs` still lists just the docs
+`just help` always shows the expanded listing. `just docs` still lists just the docs
 commands, and `just --list` uses Just's own formatting.
 
 ## Menu configuration
@@ -389,7 +391,7 @@ AWS › Data ──────────────────────�
 ```
 
 Commands without a group come first. A nested group gets one heading with
-its whole path, and the tree in `just help` shows the nesting. A group that
+its whole path, and the tree in `just default --tree` shows the nesting. A group that
 only holds other groups gets no heading of its own.
 
 Groups are for display only. You type `just ops sync`, whatever group the
@@ -466,7 +468,7 @@ alias working but out of the listings, put `[private]` above it.
 
 ## Shell completions
 
-The `completions` recipe above uses the same tree as `just help`. If you
+The `completions` recipe above reads the same commands as `just help`. If you
 keep your own recipes, substitute `just-more --completions` for
 `just completions` in the commands below.
 
@@ -488,7 +490,7 @@ Both measurements include looking up the menu’s module path in the Justfile.
 | `just` discovering recipes and showing the expanded listing | 8.8 ms |
 | `just docs` | 8.7 ms |
 | `just docs build pdf -h` | 8.7 ms |
-| `just help` showing the full command tree | 14.5 ms |
+| `just help` showing the expanded listing | 14.5 ms |
 | `just _render pdf` directly | 5.6 ms |
 | `just docs build pdf` through the menu | 11.0 ms |
 

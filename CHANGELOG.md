@@ -7,6 +7,14 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The recommended `help` recipe now runs `@just default --expanded`, so
+  `just help` lists every command with its arguments and description
+  instead of the tree. just-more lists such a recipe under `Tools`. A
+  `help` recipe that runs `@just default --tree` keeps working, and
+  `just default --tree` still shows the tree.
+
 ### Added
 
 - A menu command no longer needs a group. `[status]` defines a command that

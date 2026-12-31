@@ -29,7 +29,7 @@ fn readme_matches_the_runnable_example() {
         let (recipes, _) = block.split_once("```").unwrap();
         assert!(example.contains(recipes), "{recipes}");
     }
-    assert!(readme.contains(&just(&["help"])));
+    assert!(readme.contains(&just(&["default", "--tree"])));
 }
 
 /// The example opens with a comment that shows its own listings.
@@ -54,7 +54,7 @@ fn example_header_shows_its_listings() {
 #[test]
 fn plain_recipes_and_nested_menus_share_the_example() {
     let overview = just(&["default", "--overview"]);
-    let tree = just(&["help"]);
+    let tree = just(&["default", "--tree"]);
     assert!(overview.starts_with("just <command> [arguments]\n\n  just build "));
     assert!(tree.starts_with("just\n├── just build "));
     for output in [&overview, &tree] {
@@ -125,7 +125,8 @@ fn cli_identifies_itself() {
 #[test]
 fn overview_tree_and_group_help() {
     assert!(just(&[]).contains("just docs"));
-    let tree = just(&["help"]);
+    assert_eq!(just(&["help"]), just(&["default", "--expanded"]));
+    let tree = just(&["default", "--tree"]);
     assert!(tree.contains("build pdf"));
     assert!(!tree.contains("_render"));
     let menus = just(&["default", "help", "Release"]);

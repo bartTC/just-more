@@ -20,7 +20,7 @@
 #   just ops     3 commands       Operate the cloud setup.
 #
 # Tools ──────────────────────────────────────────────────────────────────────────
-#   just help                     Show the complete command tree with arguments.
+#   just help                     List every command with its description.
 #   just completions <fish|zsh>   Print or install shell completions.
 #
 #
@@ -61,8 +61,7 @@
 #     just ops sync [source] [dest]    Copy the data between apps.
 #
 # Tools ──────────────────────────────────────────────────────────────────────────
-#   just help                          Show the complete command tree with
-#                                      arguments.
+#   just help                          List every command with its description.
 #   just completions <fish|zsh>        Print or install shell completions.
 
 [default]
@@ -83,7 +82,7 @@ default *args:
     help = "Operate the cloud setup."
 
 help:
-    @just default --tree
+    @just default --expanded
 
 [positional-arguments]
 completions *args:

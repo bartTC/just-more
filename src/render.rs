@@ -486,7 +486,7 @@ fn group_nodes<'a>(c: &Console, mut nodes: &'a mut Vec<Node>, heading: &str) -> 
 /// Expand the catalog into a tree of project commands in overview order.
 ///
 /// Only top-level entries include `just` in their labels. Ordinary recipes
-/// sit directly under their parent. Skip the tree and completion helpers and
+/// sit directly under their parent. Skip the help and completion helpers and
 /// omit any heading left empty by that choice.
 fn tree_nodes(c: &Console, catalog: &Catalog, top: bool) -> Vec<Node> {
     let mut nodes = Vec::new();
@@ -500,7 +500,7 @@ fn tree_nodes(c: &Console, catalog: &Catalog, top: bool) -> Vec<Node> {
             };
             let mut label = c.label(&path, entry);
             let nested = match catalog.branches.get(name) {
-                Some(Branch::Tree | Branch::Completions) => continue,
+                Some(Branch::Help | Branch::Completions) => continue,
                 Some(Branch::Module(module)) => tree_nodes(c, module, false),
                 Some(Branch::Menu(menu)) => {
                     let mut groups = Vec::new();

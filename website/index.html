@@ -158,9 +158,9 @@
           <div class="screen">
             <button id="overview" class="shot" aria-label="Enlarge the overview screenshot">
               <img
-                alt="just lists the recipes build, clean and lint. Under Release, test has 5 commands and deploy has 3. Under Tools are help and completions."
+                alt="just lists the recipes build, clean and lint. Under Release, test has 5 commands and deploy has 4. Under Tools are help and completions."
                 width="2208"
-                height="998"
+                height="1102"
                 src="images/just-more-overview.png"
               />
             </button>
@@ -171,9 +171,9 @@
               hidden
             >
               <img
-                alt="The same project with every command listed. Test has unit, integration and e2e under Suites, and coverage and report under Reports. Deploy has staging, production prepare and production publish."
+                alt="The same project with every command listed. Test has unit, integration and e2e under Suites, and coverage and report under Reports. Deploy has status without a group, staging under Environments, and production prepare and production publish under the nested group Environments › Production."
                 width="2208"
-                height="1810"
+                height="2030"
                 src="images/just-more.png"
               />
             </button>
@@ -186,7 +186,7 @@
               <img
                 alt="just test lists unit [path], integration and e2e [browser] under Suites, and coverage and report under Reports. Running just test unit prints Running the unit tests."
                 width="2208"
-                height="998"
+                height="1102"
                 src="images/just-more-menu.png"
               />
             </button>
@@ -194,7 +194,7 @@
               <img
                 alt="just test e2e -h shows three paragraphs of help: what the end-to-end tests do, how to pick a browser, and where a failed test leaves its screenshot and trace."
                 width="2208"
-                height="998"
+                height="1102"
                 src="images/just-more-help.png"
               />
             </button>
@@ -208,7 +208,10 @@
                 Menus for your Justfile
                 <small aria-hidden="true">01</small>
               </h3>
-              <p>just-more turns a single recipe into a menu of nested commands.</p>
+              <p>
+                just-more turns a single recipe into a menu of nested commands. Sort them into
+                groups, and groups into groups.
+              </p>
             </li>
             <li>
               <h3>

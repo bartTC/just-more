@@ -17,12 +17,16 @@ COLUMNS = 84
 WIDTH = 2208
 PADDING = 64
 LINE = 58
+# The caption sits in its own band above the terminal lines.
+CAPTION = 104
 # The three short screenshots share one height so the page doesn't jump.
 MIN_ROWS = 15
 # JetBrains Mono glyphs are 0.6 em wide.
 FONT_SIZE = (WIDTH - 2 * PADDING) / COLUMNS / 0.6
 
 BACKGROUND = "#1b1e2b"
+BAND = "#252939"
+MUTED = "#8a90ad"
 TEXT = "#d9dbe8"
 COLORS = {
     "32": "#62e0b2",
@@ -34,10 +38,6 @@ COLORS = {
     "38;5;242": "#4d5268",
     "38;5;248": "#b3b6c9",
 }
-
-
-def comment(text):
-    return f"\x1b[90m# {text}\x1b[0m"
 
 
 def run(command, shown=None):
@@ -66,17 +66,22 @@ def spans(line):
             color = COLORS.get(code.removeprefix("1;").removeprefix("1"), TEXT)
 
 
-def render(name, *blocks):
+def render(name, caption, *blocks):
+    """Draw the caption band and the terminal lines below it into a PNG."""
     lines = "\n\n".join(blocks).split("\n")
-    height = 2 * PADDING + max(len(lines), MIN_ROWS) * LINE
+    height = CAPTION + 2 * PADDING + max(len(lines), MIN_ROWS) * LINE
     cell = (WIDTH - 2 * PADDING) / COLUMNS
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height}" '
         f'font-family="JetBrains Mono" font-size="{FONT_SIZE:.2f}">',
+        '<clipPath id="frame"><rect width="100%" height="100%" rx="28"/></clipPath>',
         f'<rect width="100%" height="100%" rx="28" fill="{BACKGROUND}"/>',
+        f'<rect width="100%" height="{CAPTION}" fill="{BAND}" clip-path="url(#frame)"/>',
+        f'<text x="{PADDING}" y="{CAPTION / 2 + FONT_SIZE * 0.35:.1f}" fill="{MUTED}" '
+        f'font-size="{FONT_SIZE * 0.85:.2f}">{escape(caption)}</text>',
     ]
     for row, line in enumerate(lines):
-        y = PADDING + row * LINE + LINE * 0.7
+        y = CAPTION + PADDING + row * LINE + LINE * 0.7
         for column, text, color, bold in spans(line):
             x = PADDING + column * cell
             weight = ' font-weight="bold"' if bold else ""
@@ -102,20 +107,22 @@ def render(name, *blocks):
 
 render(
     "just-more-overview",
-    comment('Example with the display mode set to "overview" in the Justfile')
-    + "\n"
-    + run("just default --overview", "just"),
+    'The display mode "overview" sums up each menu in one line',
+    run("just default --overview", "just"),
 )
 render(
     "just-more",
-    comment('Example with the display mode set to "expanded" in the Justfile')
-    + "\n"
-    + run("just default --expanded", "just"),
+    'The display mode "expanded" lists every command of every menu',
+    run("just default --expanded", "just"),
 )
-render("just-more-menu", run("just test"), run("just test unit"))
+render(
+    "just-more-menu",
+    "A menu lists its commands and runs the one you name",
+    run("just test"),
+    run("just test unit"),
+)
 render(
     "just-more-help",
-    comment("A command can explain itself in as many paragraphs as it needs")
-    + "\n"
-    + run("just test e2e -h"),
+    "A command can explain itself in as many paragraphs as it needs",
+    run("just test e2e -h"),
 )
