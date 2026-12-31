@@ -6,7 +6,13 @@ on:
     paths:
       - "PROMPT.md"
       - "website/**"
+      - ".github/build_website.py"
+      - ".github/check_release.py"
       - ".github/workflows/pages.yml"
+  # The PyPI workflow creates the GitHub release after publishing the wheels.
+  workflow_run:
+    workflows: [PyPI]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -14,13 +20,15 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: github-pages
-  cancel-in-progress: false
-
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'))
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment:
@@ -30,10 +38,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Copy the setup prompt into the site
-        run: cp PROMPT.md website/
+      - name: Build the site with the latest stable GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          python3 -B .github/build_website.py "$tag" "$RUNNER_TEMP/site"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: website
+          path: ${{ runner.temp }}/site
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

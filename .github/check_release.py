@@ -12,12 +12,16 @@ from zipfile import ZipFile
 PLATFORMS = ("macosx_*_arm64", "macosx_*_x86_64", "manylinux*_x86_64", "manylinux*_aarch64")
 
 
-def release_version(tag: str, version: str) -> str:
-    """Permit vX.Y only when the package's patch version is zero."""
+def tag_version(tag: str) -> str:
+    """Expand a stable release tag to its three-part package version."""
     if not re.fullmatch(r"v[0-9]+\.[0-9]+(?:\.[0-9]+)?", tag):
         raise SystemExit("Expected a stable tag like v0.1 or v0.1.1")
-    candidate = tag[1:] + (".0" if tag.count(".") == 1 else "")
-    if candidate != version:
+    return tag[1:] + (".0" if tag.count(".") == 1 else "")
+
+
+def release_version(tag: str, version: str) -> str:
+    """Permit vX.Y only when the package's patch version is zero."""
+    if tag_version(tag) != version:
         raise SystemExit(f"Tag {tag} does not match Cargo.toml version {version}")
     return version
 

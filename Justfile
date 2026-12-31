@@ -14,22 +14,27 @@ demo *args: build
 [positional-arguments]
 [script("uv", "run", "--no-project", "--with", "livereload==2.7.1", "python")]
 website port="8000":
-    import shutil
+    import subprocess
     import sys
     from livereload import Server
     from livereload.handlers import LiveReloadHandler
 
-    def copy_prompt():
-        shutil.copyfile("PROMPT.md", "website/PROMPT.md")
+    def build_site():
+        tag = subprocess.check_output(["git", "describe", "--tags", "--abbrev=0"], text=True).strip()
+        subprocess.run([sys.executable, "-B", ".github/build_website.py", tag, "target/website"], check=True)
 
-    copy_prompt()
+    build_site()
     # Don't drop saves within three seconds of the previous reload.
     LiveReloadHandler.DEFAULT_RELOAD_TIME = 0
     server = Server()
     server.setHeader("Cache-Control", "no-store")
-    server.watch("PROMPT.md", copy_prompt)
-    server.watch("website")
-    server.serve(root="website", port=int(sys.argv[1]), open_url_delay=0.3)
+    for path in ("PROMPT.md", "website", ".github/build_website.py"):
+        server.watch(path, build_site)
+    server.serve(root="target/website", port=int(sys.argv[1]), open_url_delay=0.3)
+
+# Render the Open Graph preview with librsvg, Georgia and JetBrains Mono.
+social-image:
+    rsvg-convert website/images/just-more-social.svg -o website/images/just-more-social.png
 
 # Render the website screenshots from screenshots/Justfile.
 screenshots: build

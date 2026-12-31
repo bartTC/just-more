@@ -1,14 +1,38 @@
 """Exercise release validation without uploading artifacts or creating a tag."""
 
+import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
+from build_website import build
 from check_release import check_wheels, release_notes, release_version
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_website_uses_the_published_tag_and_package_version(self):
+        for tag, version in (("v1.2", "1.2.0"), ("v1.2.3", "1.2.3")):
+            with self.subTest(tag=tag), TemporaryDirectory() as tmp:
+                site = Path(tmp)
+                build(tag, site)
+                html = (site / "index.html").read_text(encoding="utf-8")
+                data = html.split('<script type="application/ld+json">')[1].split("</script>")[0]
+                website, app = json.loads(data)["@graph"]
+                self.assertEqual(website["mainEntity"]["@id"], app["@id"])
+                self.assertEqual(app["softwareVersion"], version)
+                notes = f"https://github.com/bartTC/just-more/releases/tag/{tag}"
+                self.assertEqual(app["releaseNotes"], notes)
+                self.assertIn(f'href="{notes}">just-more {version}</a>', html)
+                self.assertIn(f'property="og:image" content="{app["image"]}"', html)
+                self.assertIn(f'name="twitter:image" content="{app["image"]}"', html)
+                for url in [app["image"], *app["screenshot"]]:
+                    self.assertTrue(url.startswith(website["url"]))
+                    self.assertTrue((site / url.removeprefix(website["url"])).is_file())
+                self.assertIn("{{suite}}", html)
+                prompt = Path(__file__).resolve().parents[1] / "PROMPT.md"
+                self.assertEqual((site / "PROMPT.md").read_bytes(), prompt.read_bytes())
+
     def test_tag_matches_the_package_version(self):
         for tag in ("v0.1", "v0.1.0"):
             self.assertEqual(release_version(tag, "0.1.0"), "0.1.0")

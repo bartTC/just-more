@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" prefix="og: https://ogp.me/ns#">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,6 +9,90 @@
       content="Turn just recipes into nested commands with grouped help and tab completion for Fish and Zsh."
     />
     <meta name="theme-color" content="#fff6e2" />
+    <link rel="canonical" href="https://barttc.github.io/just-more/" />
+    <meta name="robots" content="max-image-preview:large" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="just-more" />
+    <meta property="og:url" content="https://barttc.github.io/just-more/" />
+    <meta property="og:title" content="just-more — Nested commands for just" />
+    <meta
+      property="og:description"
+      content="Turn just recipes into nested commands with grouped help and tab completion for Fish and Zsh."
+    />
+    <meta property="og:image" content="https://barttc.github.io/just-more/images/just-more-social.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="A smiling terminal in a chef’s hat serves a dish above the words “just-more — Nested commands for just”."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="just-more — Nested commands for just" />
+    <meta
+      name="twitter:description"
+      content="Turn just recipes into nested commands with grouped help and tab completion for Fish and Zsh."
+    />
+    <meta name="twitter:image" content="https://barttc.github.io/just-more/images/just-more-social.png" />
+    <meta
+      name="twitter:image:alt"
+      content="A smiling terminal in a chef’s hat serves a dish above the words “just-more — Nested commands for just”."
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://barttc.github.io/just-more/#website",
+            "name": "just-more",
+            "url": "https://barttc.github.io/just-more/",
+            "inLanguage": "en",
+            "mainEntity": { "@id": "https://barttc.github.io/just-more/#app" }
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://barttc.github.io/just-more/#app",
+            "name": "just-more",
+            "softwareVersion": "{{VERSION}}",
+            "releaseNotes": "https://github.com/bartTC/just-more/releases/tag/{{TAG}}",
+            "url": "https://barttc.github.io/just-more/",
+            "description": "Turn just recipes into nested commands with grouped help and tab completion for Fish and Zsh.",
+            "applicationCategory": "DeveloperApplication",
+            "operatingSystem": ["macOS", "Linux"],
+            "softwareRequirements": "just 1.60.0 or later",
+            "softwareHelp": {
+              "@type": "CreativeWork",
+              "name": "Install and configure just-more",
+              "url": "https://github.com/bartTC/just-more#installation"
+            },
+            "image": "https://barttc.github.io/just-more/images/just-more-social.png",
+            "screenshot": [
+              "https://barttc.github.io/just-more/images/just-more-overview.png",
+              "https://barttc.github.io/just-more/images/just-more.png",
+              "https://barttc.github.io/just-more/images/just-more-menu.png",
+              "https://barttc.github.io/just-more/images/just-more-help.png"
+            ],
+            "author": { "@type": "Person", "name": "Martin Mahner" },
+            "license": "https://github.com/bartTC/just-more/blob/main/LICENSE",
+            "installUrl": "https://pypi.org/project/just-more/",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD",
+              "url": "https://pypi.org/project/just-more/"
+            },
+            "isBasedOn": {
+              "@type": "SoftwareSourceCode",
+              "name": "just-more",
+              "codeRepository": "https://github.com/bartTC/just-more",
+              "programmingLanguage": "Rust"
+            }
+          }
+        ]
+      }
+    </script>
     <link rel="icon" href="images/chef.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="style.css" />
     <script src="gallery.js" defer></script>
@@ -152,7 +236,8 @@
           <section class="manual">
             <h3>Manual Setup</h3>
             <p>
-              Requires <a class="text-link" href="https://just.systems/">just</a> 1.60.0 or later.
+              <a class="text-link" href="https://github.com/bartTC/just-more/releases/tag/{{TAG}}">just-more {{VERSION}}</a>
+              requires <a class="text-link" href="https://just.systems/">just</a> 1.60.0 or later.
             </p>
             <div class="install-command">
               <code id="pip">pip install just-more</code>
