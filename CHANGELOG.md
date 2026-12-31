@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-31
+
 ### Changed
 
 - The recommended `help` recipe now runs `@just default --expanded`, so
@@ -24,7 +26,7 @@ and this project uses [Semantic Versioning](https://semver.org/).
   shows the nesting, and `just <menu> help data` lists the nested group.
 - Menus work without installing `just-more`. A launcher in the script
   attribute, such as `[script("uvx", "just-more")]` or
-  `[script("uvx", "just-more@0.4.0")]`, is now recognized as a menu in the
+  `[script("uvx", "just-more@0.5.0")]`, is now recognized as a menu in the
   listings, the tree and shell completions.
 
 ## [0.4.0] - 2026-12-30
@@ -68,7 +70,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - Prebuilt packages for macOS and Linux on x86-64 and ARM64, installable
   with `pip` or `uv`. Requires Just 1.60.0 or later.
 
-[Unreleased]: https://github.com/bartTC/just-more/compare/v0.4...HEAD
+[Unreleased]: https://github.com/bartTC/just-more/compare/v0.5...HEAD
+[0.5.0]: https://github.com/bartTC/just-more/compare/v0.4...v0.5
 [0.4.0]: https://github.com/bartTC/just-more/compare/v0.3...v0.4
 [0.3.0]: https://github.com/bartTC/just-more/compare/v0.2...v0.3
 [0.2.0]: https://github.com/bartTC/just-more/compare/v0.1...v0.2
