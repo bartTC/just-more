@@ -82,7 +82,7 @@ impl Recipe {
             }
             body.push('\n');
         }
-        Ok(toml::from_str(&body)?)
+        crate::parse_menu(&body)
     }
 
     /// Classify a menu and describe the command it runs under its own name.
@@ -351,6 +351,8 @@ impl Recipes {
                 }
             }
         }
+        // The default menu can list commands without a group next to the recipes.
+        plain.extend(catalog.overview.shift_remove("").unwrap_or_default());
         if !plain.is_empty() {
             catalog.overview.shift_insert(0, String::new(), plain);
         }

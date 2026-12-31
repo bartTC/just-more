@@ -208,6 +208,7 @@ struct Section<'a> {
 /// invocation so commands can be copied directly from the listing.
 fn expand<'a>(catalog: &'a Catalog, path: &str, sections: &mut Vec<Section<'a>>) {
     for (heading, entries) in &catalog.overview {
+        let start = sections.len();
         let mut plain = Section {
             title: format!("{path}{heading}").trim_end().to_owned(),
             group: "",
@@ -226,7 +227,12 @@ fn expand<'a>(catalog: &'a Catalog, path: &str, sections: &mut Vec<Section<'a>>)
                         sections.push(Section {
                             title: if i == 0 { title.clone() } else { String::new() },
                             group,
-                            base: format!("    just {full} "),
+                            // Commands without a group line up under the menu title.
+                            base: if group.is_empty() {
+                                format!("  just {full} ")
+                            } else {
+                                format!("    just {full} ")
+                            },
                             commands: commands.iter().map(Row::new).collect(),
                         });
                     }
@@ -234,8 +240,14 @@ fn expand<'a>(catalog: &'a Catalog, path: &str, sections: &mut Vec<Section<'a>>)
                 _ => plain.commands.push(Row::new((name, entry))),
             }
         }
+        // Ordinary recipes stay ahead of a menu the default menu lists without a group.
         if !plain.commands.is_empty() {
-            sections.push(plain);
+            let index = if heading.is_empty() {
+                start
+            } else {
+                sections.len()
+            };
+            sections.insert(index, plain);
         }
     }
 }
@@ -451,6 +463,26 @@ fn command_nodes<'a>(c: &Console, heading: &str, commands: Vec<(&'a str, &'a Ent
     nodes
 }
 
+/// Find the branch for a heading, adding a node for each nested group on the
+/// way. Commands without a group hang directly below the menu.
+fn group_nodes<'a>(c: &Console, mut nodes: &'a mut Vec<Node>, heading: &str) -> &'a mut Vec<Node> {
+    for group in heading.split(crate::NESTED).filter(|g| !g.is_empty()) {
+        let label = c.paint("35", group);
+        let index = nodes
+            .iter()
+            .position(|node| node.label == label)
+            .unwrap_or_else(|| {
+                nodes.push(Node {
+                    label,
+                    children: vec![],
+                });
+                nodes.len() - 1
+            });
+        nodes = &mut nodes[index].children;
+    }
+    nodes
+}
+
 /// Expand the catalog into a tree of project commands in overview order.
 ///
 /// Only top-level entries include `just` in their labels. Ordinary recipes
@@ -470,23 +502,26 @@ fn tree_nodes(c: &Console, catalog: &Catalog, top: bool) -> Vec<Node> {
             let nested = match catalog.branches.get(name) {
                 Some(Branch::Tree | Branch::Completions) => continue,
                 Some(Branch::Module(module)) => tree_nodes(c, module, false),
-                Some(Branch::Menu(menu)) => menu
-                    .iter()
-                    .map(|(heading, commands)| Node {
-                        label: c.paint("35", heading),
-                        children: command_nodes(
+                Some(Branch::Menu(menu)) => {
+                    let mut groups = Vec::new();
+                    for (heading, commands) in menu {
+                        let group = heading.rsplit(crate::NESTED).next().unwrap_or_default();
+                        let children = command_nodes(
                             c,
-                            heading,
+                            group,
                             commands
                                 .iter()
                                 .map(|(k, v)| (k.trim(), v))
                                 .filter(|(k, _)| !k.is_empty())
                                 .collect(),
-                        ),
-                    })
-                    // The menu's own command is already the label of this node.
-                    .filter(|node| !node.children.is_empty())
-                    .collect(),
+                        );
+                        // The menu's own command is already the label of this node.
+                        if !children.is_empty() {
+                            group_nodes(c, &mut groups, heading).extend(children);
+                        }
+                    }
+                    groups
+                }
                 Some(Branch::Command(_)) | None => {
                     if !entry.help.is_empty() {
                         label += &c.paint(c.grey, &format!("  {}", entry.help));

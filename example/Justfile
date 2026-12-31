@@ -1,3 +1,70 @@
+# Example project for just-more
+# =============================
+#
+# Every recipe only prints what it would do.
+#
+#
+# Compact overview: `just default --overview`
+# -------------------------------------------
+#
+# just <command> [arguments]
+#
+#   just build                    Compile the project.
+#   just clean                    Remove build artifacts.
+#   just links                    Check the project links.
+#   just test                     Run the tests.
+#
+# Release ────────────────────────────────────────────────────────────────────────
+#   just docs    4 commands       Build and check the manual.
+#   just deploy  3 commands       Preview a deployment.
+#   just ops     3 commands       Operate the cloud setup.
+#
+# Tools ──────────────────────────────────────────────────────────────────────────
+#   just help                     Show the complete command tree with arguments.
+#   just completions <fish|zsh>   Print or install shell completions.
+#
+#
+# Expanded listing: `just`
+# ------------------------
+#
+# just <command> [arguments]
+#
+#   just build                         Compile the project.
+#   just clean                         Remove build artifacts.
+#   just links                         Check the project links.
+#   just test                          Run the tests.
+#
+# Docs ───────────────────────────────────────────────────────────────────────────
+#
+#   Build
+#     just docs build html             Build the HTML manual.
+#     just docs build pdf              Build the PDF manual.
+#
+#   Checks
+#     just docs check <chapter>        Check a chapter by name.
+#     just docs check links            Check all links in the manual.
+#
+# Deploy ─────────────────────────────────────────────────────────────────────────
+#
+#   Environments
+#     just deploy staging              Deploy to staging.
+#     just deploy production prepare   Prepare the production release.
+#     just deploy production publish   Publish the production release.
+#
+# Ops ────────────────────────────────────────────────────────────────────────────
+#   just ops status                    Show the state of all apps.
+#
+#   AWS
+#     just ops templates               Compile the CloudFormation templates.
+#
+#   AWS › Data
+#     just ops sync [source] [dest]    Copy the data between apps.
+#
+# Tools ──────────────────────────────────────────────────────────────────────────
+#   just help                          Show the complete command tree with
+#                                      arguments.
+#   just completions <fish|zsh>        Print or install shell completions.
+
 [default]
 [private]
 [positional-arguments]
@@ -10,6 +77,10 @@ default *args:
     [Release.deploy]
     recipe = "deploy"
     help = "Preview a deployment."
+
+    [Release.ops]
+    recipe = "ops"
+    help = "Operate the cloud setup."
 
 help:
     @just default --tree
@@ -91,3 +162,24 @@ _check chapter:
 
 _links:
     @echo "Checking links"
+
+# Operate the cloud setup.
+[positional-arguments]
+[script("just-more")]
+ops *args:
+    [status]
+    recipe = "_ops status"
+    help = "Show the state of all apps."
+
+    [AWS.templates]
+    recipe = "_ops templates"
+    help = "Compile the CloudFormation templates."
+
+    [AWS.Data.sync]
+    recipe = "_ops sync"
+    args = "[source] [dest]"
+    help = "Copy the data between apps."
+
+[positional-arguments]
+_ops *args:
+    @echo "Running ops $@"

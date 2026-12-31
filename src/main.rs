@@ -29,6 +29,46 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 /// be unique across the menu even when their headings differ.
 type Menu = IndexMap<String, IndexMap<String, Entry>>;
 
+/// Join the names of nested groups into one heading, such as `AWS › Data`.
+pub const NESTED: &str = " › ";
+
+/// Read a menu from the TOML body of a script recipe.
+///
+/// Commands outside any group are collected under an empty heading and come
+/// first. A group without commands of its own leaves no heading behind.
+fn parse_menu(text: &str) -> Result<Menu> {
+    let mut menu = Menu::new();
+    collect_group(&mut menu, "", toml::from_str(text)?)?;
+    menu.retain(|_, commands| !commands.is_empty());
+    Ok(menu)
+}
+
+/// Sort the tables of one level into commands and nested groups.
+///
+/// A table that holds only tables is a group, at any depth. Every other
+/// table is a command, so a missing or misspelled field is reported for it.
+/// Reserving the heading first keeps a group ahead of its nested groups.
+fn collect_group(menu: &mut Menu, heading: &str, table: toml::Table) -> Result<()> {
+    menu.entry(heading.to_owned()).or_default();
+    for (name, value) in table {
+        let toml::Value::Table(child) = value else {
+            return Err(format!("Expected a table for {name:?}").into());
+        };
+        if child.values().all(toml::Value::is_table) {
+            let nested = if heading.is_empty() {
+                name
+            } else {
+                format!("{heading}{NESTED}{name}")
+            };
+            collect_group(menu, &nested, child)?;
+        } else {
+            let entry = toml::Value::Table(child).try_into()?;
+            menu[heading].insert(name, entry);
+        }
+    }
+    Ok(())
+}
+
 /// Recognize help requests anywhere in a menu invocation.
 ///
 /// Completion offers the same command paths after each spelling.
@@ -231,13 +271,18 @@ fn show_help(name: &str, mut menu: Menu, path: &[String]) -> Result<ExitCode> {
     } else if let Some(selected) = match_command(&menu, path)? {
         render::command_help(name, selected.name, selected.entry, None);
     } else {
+        // A nested group answers to its own name and to its whole path.
         let key = topic.to_lowercase();
-        if !menu.keys().any(|h| h.to_lowercase() == key) {
+        let named = |heading: &str| {
+            let heading = heading.to_lowercase();
+            heading.split(NESTED).any(|group| group == key) || heading.replace(NESTED, " ") == key
+        };
+        if key.is_empty() || !menu.keys().any(|h| named(h)) {
             let error = format!("Unknown command or group \"{topic}\".");
             render::help(name, &menu, Some(&error), "");
             return Ok(ExitCode::from(2));
         }
-        menu.retain(|h, _| h.to_lowercase() == key);
+        menu.retain(|h, _| named(h));
         render::help(name, &menu, None, "");
     }
     Ok(ExitCode::SUCCESS)
@@ -325,7 +370,7 @@ fn run() -> Result<ExitCode> {
         .file_name()
         .and_then(|s| s.to_str())
         .ok_or("Missing recipe name")?;
-    let menu: Menu = toml::from_str(&fs::read_to_string(&path)?)?;
+    let menu = parse_menu(&fs::read_to_string(&path)?)?;
     let first = args.first().map(String::as_str);
     if name == "default" && first == Some("--completions") {
         return completion::dispatch(Some(menu), &args[1..]);

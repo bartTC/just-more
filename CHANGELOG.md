@@ -9,6 +9,11 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A menu command no longer needs a group. `[status]` defines a command that
+  is listed without a heading, ahead of the grouped commands.
+- Groups can nest. `[AWS.Data.sync]` puts the command `sync` in the group
+  `Data` inside `AWS`. Listings show the heading `AWS › Data`, the tree
+  shows the nesting, and `just <menu> help data` lists the nested group.
 - Menus work without installing `just-more`. A launcher in the script
   attribute, such as `[script("uvx", "just-more")]` or
   `[script("uvx", "just-more@0.4.0")]`, is now recognized as a menu in the

@@ -36,8 +36,8 @@ for release notes.
 
 Save the [example Justfile](https://raw.githubusercontent.com/bartTC/just-more/main/example/Justfile) as `Justfile` in an empty
 directory and run `just help` there. The ordinary recipes appear first.
-Under **Release**, a heading the example chose itself, `docs` and `deploy`
-each have their own subcommands.
+Under **Release**, a heading the example chose itself, `docs`, `deploy` and
+`ops` each have their own subcommands.
 The example only prints what it would do.
 
 ```text
@@ -54,12 +54,18 @@ just
     │   └── Checks
     │       ├── check <chapter>
     │       └── check links
-    └── just deploy
-        └── Environments
-            ├── staging
-            └── production
-                ├── prepare
-                └── publish
+    ├── just deploy
+    │   └── Environments
+    │       ├── staging
+    │       └── production
+    │           ├── prepare
+    │           └── publish
+    └── just ops
+        ├── status
+        └── AWS
+            ├── templates
+            └── Data
+                └── sync [source] [dest]
 ```
 
 `just links` and `just docs check links` are independent commands. The first
@@ -208,6 +214,10 @@ default *args:
     recipe = "deploy"
     help = "Preview a deployment."
 
+    [Release.ops]
+    recipe = "ops"
+    help = "Operate the cloud setup."
+
 help:
     @just default --tree
 
@@ -218,8 +228,8 @@ completions *args:
 
 Run `just` to list every public command with its arguments and a short
 description. Run `just help` for the tree shown above. The heading
-`Release` is the example's own choice. `[Release.docs]` and `[Release.deploy]`
-place both menus under it and set their position and summary in the compact
+`Release` is the example's own choice. `[Release.docs]`, `[Release.deploy]`
+and `[Release.ops]` place the menus under it and set their position and summary in the compact
 overview. A menu you don't list there still appears, under the default heading
 `Menus`.
 
@@ -303,8 +313,9 @@ commands, and `just --list` uses Just's own formatting.
 
 ## Menu configuration
 
-Each `[Group."command name"]` table defines one command. Groups appear in
-declaration order. Command names must be unique within a menu. The longest
+Each `[Group."command name"]` table defines one command. A command can also
+stand [outside any group, and groups can nest](#group-commands-or-leave-them-ungrouped).
+Groups appear in declaration order. Command names must be unique within a menu. The longest
 match wins, so `check links` takes precedence over `check`. Any remaining
 arguments follow the fixed arguments in `recipe`, preserving quoted values
 such as `"Getting started"` as a single argument.
@@ -312,8 +323,8 @@ such as `"Getting started"` as a single argument.
 | Field | Meaning |
 | --- | --- |
 | `recipe` | Target recipe and any fixed arguments, e.g. `"_render pdf"`. |
-| `help` | Short description for menus and shell completions. |
-| `long_help` | Optional detailed text for `help`, `-h` and `--help`. Falls back to `help` if missing or blank. |
+| `help` | Short description for menus and shell completions. Keep it to one line, preferably 80 characters at most. |
+| `long_help` | Optional detailed text for `help`, `-h` and `--help`, of any length and with several paragraphs if needed. Falls back to `help` if missing or blank. |
 | `args` | Optional usage text. Use `<required>`, `[optional]`, `<values...>` (one or more) or `[values...]` (zero or more). |
 | `flags` | Optional literal suggestions, e.g. `["fast", "verbose"]`. |
 | `shorthand` | Optional regular expression matching a single argument as an alias. |
@@ -327,6 +338,63 @@ requested command expands. Its children keep their short descriptions.
 Command paths take precedence over group headings. If no command matches,
 help looks up the group name case-insensitively. Both `just docs help checks`
 and `just docs checks -h` list the Checks group.
+
+### Group commands or leave them ungrouped
+
+A table that holds a command's fields is a command. A table that holds only
+other tables is a group. That is all `just-more` looks at, so a menu can mix
+three forms:
+
+- `[status]` is a command without a group. Use it for a small menu where a
+  heading would only repeat the menu's name.
+- `[AWS.templates]` puts the command under the heading `AWS`.
+- `[AWS.Data.sync]` nests the group `Data` in `AWS`. Groups can nest to any
+  depth.
+
+```just
+# Operate the cloud setup.
+[positional-arguments]
+[script("just-more")]
+ops *args:
+    [status]
+    recipe = "_ops status"
+    help = "Show the state of all apps."
+
+    [AWS.templates]
+    recipe = "_ops templates"
+    help = "Compile the CloudFormation templates."
+
+    [AWS.Data.sync]
+    recipe = "_ops sync"
+    args = "[source] [dest]"
+    help = "Copy the data between apps."
+
+[positional-arguments]
+_ops *args:
+    @echo "Running ops $@"
+```
+
+```text
+$ just ops
+just ops <command> [arguments]
+just ops help <command|group>
+
+  just ops status                 Show the state of all apps.
+
+AWS ────────────────────────────────────────────────────────────────────────────
+  just ops templates              Compile the CloudFormation templates.
+
+AWS › Data ─────────────────────────────────────────────────────────────────────
+  just ops sync [source] [dest]   Copy the data between apps.
+```
+
+Commands without a group come first. A nested group gets one heading with
+its whole path, and the tree in `just help` shows the nesting. A group that
+only holds other groups gets no heading of its own.
+
+Groups are for display only. You type `just ops sync`, whatever group the
+command is in. `just ops help data` and `just ops help aws` list a group by
+its name, the second one together with its nested groups.
 
 ### Let a menu run a command itself
 

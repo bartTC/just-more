@@ -32,6 +32,25 @@ fn readme_matches_the_runnable_example() {
     assert!(readme.contains(&just(&["help"])));
 }
 
+/// The example opens with a comment that shows its own listings.
+#[test]
+fn example_header_shows_its_listings() {
+    let example = include_str!("../example/Justfile");
+    for view in ["--overview", "--expanded"] {
+        let out = just_at("example")
+            .env("COLUMNS", "80")
+            .args(["default", view])
+            .output()
+            .unwrap();
+        let shown: Vec<_> = String::from_utf8(out.stdout)
+            .unwrap()
+            .lines()
+            .map(|line| format!("# {line}").trim_end().to_owned())
+            .collect();
+        assert!(example.contains(&shown.join("\n")), "{view}");
+    }
+}
+
 #[test]
 fn plain_recipes_and_nested_menus_share_the_example() {
     let overview = just(&["default", "--overview"]);
@@ -74,11 +93,17 @@ fn overview_aligns_command_counts_only_for_menus() {
     let overview = just(&["default", "--overview"]);
     assert!(overview.contains("  just docs    4 commands       Build and check the manual."));
     assert!(overview.contains("  just deploy  3 commands       Preview a deployment."));
-    assert_eq!(overview.matches(" commands ").count(), 2);
+    assert!(overview.contains("  just ops     3 commands       Operate the cloud setup."));
+    assert_eq!(overview.matches(" commands ").count(), 3);
     assert!(
         overview.contains("  just completions <fish|zsh>   Print or install shell completions.")
     );
-    for args in [&[][..], &["help"], &["docs"], &["default", "help", "Release"]] {
+    for args in [
+        &[][..],
+        &["help"],
+        &["docs"],
+        &["default", "help", "Release"],
+    ] {
         assert!(!just(args).contains("4 commands"));
     }
 }
