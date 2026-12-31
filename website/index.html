@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>just-more — Nested commands for just</title>
+    <meta
+      name="description"
+      content="Turn just recipes into nested commands with grouped help and tab completion for Fish and Zsh."
+    />
+    <meta name="theme-color" content="#fff6e2" />
+    <link rel="icon" href="images/chef.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="gallery.js" defer></script>
+    <script src="copy.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <section class="hero">
+        <div class="intro">
+          <h1>just-more</h1>
+          <p>
+            47 recipes in one <code>Justfile</code>?<br />
+            Give them a menu.
+          </p>
+          <a class="git" href="https://github.com/bartTC/just-more">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="currentColor">
+              <path
+                d="M12 .7a11.5 11.5 0 0 0-3.63 22.42c.58.1.79-.25.79-.56v-2.14c-3.22.7-3.9-1.37-3.9-1.37-.52-1.34-1.28-1.69-1.28-1.69-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.2 1.77 1.2 1.04 1.77 2.71 1.26 3.37.97.1-.75.4-1.26.74-1.55-2.57-.29-5.27-1.28-5.27-5.7 0-1.27.45-2.3 1.19-3.11-.12-.29-.52-1.47.11-3.07 0 0 .97-.31 3.17 1.18a11.02 11.02 0 0 1 5.78 0c2.2-1.49 3.16-1.18 3.16-1.18.64 1.6.24 2.78.12 3.07a4.5 4.5 0 0 1 1.18 3.11c0 4.43-2.7 5.4-5.28 5.69.42.36.79 1.06.79 2.14v3.16c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .7Z"
+              />
+            </svg>
+            View on GitHub
+            <svg
+              aria-hidden="true"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M5 19 19 5M6 5h13v13" />
+            </svg>
+          </a>
+        </div>
+        <img class="chef" src="images/chef.svg" width="450" height="330" alt="" />
+      </section>
+      <div class="checks"></div>
+      <div class="menu">
+        <section class="gallery" aria-label="Screenshots">
+          <div class="bar" role="group" aria-label="Screenshot controls">
+            <button class="mode" aria-controls="overview" aria-pressed="true">Overview</button>
+            <button class="mode" aria-controls="expanded" aria-pressed="false">Expanded</button>
+            <button class="mode" aria-controls="menu" aria-pressed="false">Menu</button>
+            <button class="mode" aria-controls="help" aria-pressed="false">Help</button>
+            <button class="zoom" aria-label="Enlarge screenshot" title="Enlarge screenshot">
+              <svg
+                aria-hidden="true"
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6" />
+              </svg>
+            </button>
+          </div>
+          <div class="screen">
+            <button id="overview" class="shot" aria-label="Enlarge the overview screenshot">
+              <img
+                alt="just lists the recipes build, clean and lint. Under Menus, test has 5 commands and deploy has 3. Under Tools are help and completions."
+                width="2208"
+                height="998"
+                src="images/just-more-overview.png"
+              />
+            </button>
+            <button
+              id="expanded"
+              class="shot"
+              aria-label="Enlarge the expanded listing screenshot"
+              hidden
+            >
+              <img
+                alt="The same project with every command listed. Test has unit, integration and e2e under Suites, and coverage and report under Reports. Deploy has staging, production prepare and production publish."
+                width="2208"
+                height="1810"
+                src="images/just-more.png"
+              />
+            </button>
+            <button
+              id="menu"
+              class="shot"
+              aria-label="Enlarge the just test menu screenshot"
+              hidden
+            >
+              <img
+                alt="just test lists unit [path], integration and e2e [browser] under Suites, and coverage and report under Reports. Running just test unit prints Running the unit tests."
+                width="2208"
+                height="998"
+                src="images/just-more-menu.png"
+              />
+            </button>
+            <button id="help" class="shot" aria-label="Enlarge the command help screenshot" hidden>
+              <img
+                alt="just test e2e -h shows three paragraphs of help: what the end-to-end tests do, how to pick a browser, and where a failed test leaves its screenshot and trace."
+                width="2208"
+                height="998"
+                src="images/just-more-help.png"
+              />
+            </button>
+          </div>
+        </section>
+        <section>
+          <h2>Today’s specials</h2>
+          <ol>
+            <li>
+              <h3>
+                Menus for your Justfile
+                <small aria-hidden="true">01</small>
+              </h3>
+              <p>just-more turns a single recipe into a menu of nested commands.</p>
+            </li>
+            <li>
+              <h3>
+                Help at every level
+                <small aria-hidden="true">02</small>
+              </h3>
+              <p>
+                The <code>-h</code> flag lists subcommands or shows detailed help for a single
+                command.
+              </p>
+            </li>
+            <li>
+              <h3>
+                Tab completion
+                <small aria-hidden="true">03</small>
+              </h3>
+              <p>Fish and Zsh suggest matching subcommands when you press <kbd>Tab</kbd>.</p>
+            </li>
+          </ol>
+        </section>
+      </div>
+      <section id="installation" aria-labelledby="installation-title">
+        <h2 id="installation-title">Installation</h2>
+        <div class="methods">
+          <section class="manual">
+            <h3>Manual Setup</h3>
+            <p>
+              Requires <a class="text-link" href="https://just.systems/">just</a> 1.60.0 or later.
+            </p>
+            <div class="install-command">
+              <code id="pip">pip install just-more</code>
+              <button data-copy="pip" aria-label="Copy install command">Copy</button>
+            </div>
+            <p>Here’s what a menu looks like in a <code>Justfile</code>.</p>
+            <div class="snippet">
+              <button data-copy="example" aria-label="Copy Justfile">Copy</button>
+              <pre><code id="example"><span>[positional-arguments]</span>
+<span>[script("just-more")]</span>
+<b>test</b> *args:
+    [Suites.unit]
+    recipe = <i>"_test unit"</i>
+    help = <i>"Run the unit tests."</i>
+
+<b>_test</b> suite:
+    @echo <i>"Running the {{suite}} tests"</i></code></pre>
+            </div>
+            <a
+              class="text-link"
+              href="https://github.com/bartTC/just-more/blob/main/README.md#usage"
+            >
+              Read the full guide in the README ↗
+            </a>
+          </section>
+          <section class="agent">
+            <h3>Setup using a coding agent</h3>
+            <p>
+              Open a terminal in your project directory, start your coding agent, and paste the
+              prompt.
+            </p>
+            <p>
+              The agent installs just-more, reads your Justfile, and suggests ways to group your
+              recipes. It asks which groups you want, then helps you set up each menu.
+            </p>
+            <img src="images/takeout.svg" width="260" height="170" alt="" />
+            <pre id="agent-prompt" hidden></pre>
+            <button data-copy="agent-prompt" disabled>Copy prompt</button>
+            <p id="coming-soon">Prompt coming soon</p>
+          </section>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <a href="https://github.com/bartTC/just-more">❯_ bartTC/just-more</a>
+      <span>MIT License · Tips optional.</span>
+    </footer>
+    <dialog aria-label="Enlarged screenshot">
+      <button class="close" aria-label="Close screenshot">
+        <svg
+          aria-hidden="true"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M5 5l14 14m0-14L5 19" />
+        </svg>
+      </button>
+      <div class="detail" tabindex="0" role="region" aria-label="Screenshot"></div>
+    </dialog>
+  </body>
+</html>

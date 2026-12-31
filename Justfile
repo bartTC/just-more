@@ -10,6 +10,25 @@ build:
 demo *args: build
     @cd example && PATH="$PWD/../target/release:$PATH" just "$@"
 
+# Open the website locally and reload it when files change.
+[positional-arguments]
+[script("uv", "run", "--no-project", "--with", "livereload==2.7.1", "python")]
+website port="8000":
+    import sys
+    from livereload import Server
+    from livereload.handlers import LiveReloadHandler
+
+    # Don't drop saves within three seconds of the previous reload.
+    LiveReloadHandler.DEFAULT_RELOAD_TIME = 0
+    server = Server()
+    server.setHeader("Cache-Control", "no-store")
+    server.watch("website")
+    server.serve(root="website", port=int(sys.argv[1]), open_url_delay=0.3)
+
+# Render the website screenshots from screenshots/Justfile.
+screenshots: build
+    PATH="$PWD/target/release:$PATH" python3 screenshots/render.py
+
 # Measure median startup and dispatch times in the example project.
 bench: build
     #!/usr/bin/env bash

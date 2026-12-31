@@ -1,0 +1,90 @@
+# The project behind the screenshots on the website. Every recipe only prints
+# what it would do. `just screenshots` in the repository root renders it.
+
+[default]
+[private]
+[positional-arguments]
+[script("just-more")]
+default *args:
+    [Menus.test]
+    recipe = "test"
+    help = "Run the test suites."
+
+help:
+    @just default --tree
+
+[positional-arguments]
+completions *args:
+    @just default --completions "$@"
+
+# Compile the project.
+build:
+    @echo "Building project"
+
+# Remove build artifacts.
+clean:
+    @echo "Cleaning project"
+
+# Check formatting and style.
+lint:
+    @echo "Linting project"
+
+# Run the test suites.
+[positional-arguments]
+[script("just-more")]
+test *args:
+    [Suites.unit]
+    recipe = "_test unit"
+    args = "[path]"
+    help = "Run the unit tests."
+
+    [Suites.integration]
+    recipe = "_test integration"
+    help = "Run the tests that need a database."
+
+    [Suites.e2e]
+    recipe = "_test end-to-end"
+    args = "[browser]"
+    help = "Run the end-to-end tests in a browser."
+    long_help = """
+    Run the end-to-end tests in a real browser. The suite starts the app on a free port, waits until it answers and stops it again after the last test.
+
+    Pass a browser name to test in that browser only. Without one, the tests run in Chromium, Firefox and WebKit in turn.
+
+    A failed test leaves a screenshot and a trace in `test-results/`. Open the trace with `just test report`.
+    """
+
+    [Reports.coverage]
+    recipe = "_report coverage"
+    help = "Show which lines the tests ran."
+
+    [Reports.report]
+    recipe = "_report traces"
+    help = "Open the traces of failed tests."
+
+[positional-arguments]
+_test suite *args:
+    @echo "Running the $1 tests"
+
+_report kind:
+    @echo "Opening {{kind}}"
+
+# Ship a release.
+[positional-arguments]
+[script("just-more")]
+deploy *args:
+    [Environments.staging]
+    recipe = "_deploy 'Deploying to staging'"
+    help = "Deploy to staging."
+
+    [Environments."production prepare"]
+    recipe = "_deploy 'Preparing production'"
+    help = "Prepare the production release."
+
+    [Environments."production publish"]
+    recipe = "_deploy 'Publishing to production'"
+    help = "Publish the production release."
+
+[positional-arguments]
+_deploy action:
+    @echo "$1"
