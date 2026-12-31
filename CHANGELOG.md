@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-31
+
 ### Changed
 
 - Only the word `help` asks a menu for help, and only as the first word:
@@ -94,7 +96,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - Prebuilt packages for macOS and Linux on x86-64 and ARM64, installable
   with `pip` or `uv`. Requires Just 1.60.0 or later.
 
-[Unreleased]: https://github.com/bartTC/just-more/compare/v0.5...HEAD
+[Unreleased]: https://github.com/bartTC/just-more/compare/v0.6...HEAD
+[0.6.0]: https://github.com/bartTC/just-more/compare/v0.5...v0.6
 [0.5.0]: https://github.com/bartTC/just-more/compare/v0.4...v0.5
 [0.4.0]: https://github.com/bartTC/just-more/compare/v0.3...v0.4
 [0.3.0]: https://github.com/bartTC/just-more/compare/v0.2...v0.3
