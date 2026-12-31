@@ -566,8 +566,9 @@ keep your own recipes, substitute `just-more --completions` for
 
 - In Fish, run `just completions fish | source` for the current project.
 - For automatic Fish completion across projects, run
-  `just completions fish --install` and open a new session. Use
-  `just completions fish --uninstall` to remove it before upgrading.
+  `just completions fish --install` and open a new session. Run it again
+  after upgrading just-more. `just completions fish --uninstall` removes it.
+  A `just.fish` that just-more didn't write stays untouched.
 - In Zsh, run `source <(just completions zsh)` after `compinit`.
 
 ## Performance

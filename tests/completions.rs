@@ -305,15 +305,20 @@ fn invalid_data_directory_does_not_replace_a_regular_file() {
     assert_eq!(fs::read_to_string(data).unwrap(), "original");
 }
 
+/// A hook that just-more did not write stays, as does anything that is not a
+/// regular file. The message says what to do.
 #[test]
-fn foreign_files_and_symlinks_are_never_overwritten_or_removed() {
-    for name in ["fish/vendor_completions.d/just.fish", "just-more/just-more"] {
+fn foreign_hooks_and_symlinks_are_never_overwritten_or_removed() {
+    for (name, links) in [
+        ("fish/vendor_completions.d/just.fish", &[false, true][..]),
+        ("just-more/just-more", &[true]),
+    ] {
         let home = tempdir().unwrap();
         let file = home.path().join(name);
         let original = home.path().join("original");
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(&original, "keep me").unwrap();
-        for link in [false, true] {
+        for &link in links {
             if link {
                 symlink(&original, &file).unwrap();
             } else {
@@ -322,9 +327,10 @@ fn foreign_files_and_symlinks_are_never_overwritten_or_removed() {
             for action in ["--install", "--uninstall"] {
                 let out = install(home.path(), action);
                 assert!(!out.status.success());
+                let error = String::from_utf8_lossy(&out.stderr);
                 assert!(
-                    String::from_utf8_lossy(&out.stderr)
-                        .contains("Leaving existing file untouched")
+                    error.contains("was not written by just-more. Remove it and run"),
+                    "{error}"
                 );
                 assert_eq!(fs::read_to_string(&file).unwrap(), "keep me");
                 assert_eq!(file.is_symlink(), link);
@@ -332,6 +338,33 @@ fn foreign_files_and_symlinks_are_never_overwritten_or_removed() {
             fs::remove_file(&file).unwrap();
         }
     }
+}
+
+/// The reader lives in just-more's own directory, so an installation after an
+/// upgrade replaces the copy of the older version.
+#[test]
+fn install_replaces_the_reader_of_an_older_version() {
+    let home = tempdir().unwrap();
+    let reader = home.path().join("just-more/just-more");
+    fs::create_dir_all(reader.parent().unwrap()).unwrap();
+    fs::write(&reader, "an older just-more").unwrap();
+    assert!(success(install(home.path(), "--install")).contains("Installed"));
+    let version = concat!("just-more ", env!("CARGO_PKG_VERSION"));
+    let run = |args: &[&str]| {
+        Command::new(&reader)
+            .current_dir("example")
+            .env("XDG_DATA_HOME", home.path())
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    assert_eq!(success(run(&["--version"])).trim(), version);
+    // The installed reader can install again without copying onto itself.
+    assert!(success(run(&["--completions", "fish", "--install"])).contains("Installed"));
+    assert_eq!(success(run(&["--version"])).trim(), version);
+    fs::write(&reader, "an older just-more").unwrap();
+    assert!(success(install(home.path(), "--uninstall")).contains("Removed"));
+    assert!(!reader.exists());
 }
 
 #[test]

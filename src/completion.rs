@@ -290,9 +290,10 @@ fn snapshot(fish: bool) -> Result<String> {
 /// Install or remove the Fish hook and its standalone reader in user data.
 ///
 /// Copying the executable lets Fish keep reading menus after the checkout
-/// moves. Before changing either file, reject symlinks, unmarked scripts and
-/// readers that differ from this executable. Uninstall with the original
-/// binary before upgrading.
+/// moves. Both files are replaced when they are just-more's own, so running
+/// the installation again after an upgrade brings the reader up to date. A
+/// hook without the marker, such as the completion of `just` itself, and
+/// anything that is not a regular file stay untouched.
 fn install(remove: bool) -> Result<()> {
     const MARKER: &str = "# Managed by just-more for Fish completion.\n";
     let data = env::var_os("XDG_DATA_HOME")
@@ -312,13 +313,13 @@ fn install(remove: bool) -> Result<()> {
         if path.is_symlink()
             || (path.try_exists()?
                 && (!path.is_file()
-                    || if path == &target {
-                        !fs::read(path)?.starts_with(MARKER.as_bytes())
-                    } else {
-                        fs::read(path)? != fs::read(&binary)?
-                    }))
+                    || (path == &target && !fs::read(path)?.starts_with(MARKER.as_bytes()))))
         {
-            return Err(format!("Leaving existing file untouched: {}", path.display()).into());
+            return Err(format!(
+                "{} was not written by just-more. Remove it and run the command again.",
+                path.display()
+            )
+            .into());
         }
     }
     if remove {
@@ -331,7 +332,8 @@ fn install(remove: bool) -> Result<()> {
     } else {
         fs::create_dir_all(reader.parent().unwrap())?;
         fs::create_dir_all(target.parent().unwrap())?;
-        if !reader.try_exists()? {
+        // The installed reader can run the installation itself.
+        if fs::canonicalize(&binary).ok() != fs::canonicalize(&reader).ok() {
             fs::copy(binary, reader)?;
         }
         fs::write(&target, body)?;

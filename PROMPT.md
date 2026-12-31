@@ -186,7 +186,10 @@ approved, implement the agreed changes and verify them.
   more than 30 lines, it shows the compact overview: put
   `[script("just-more", "--overview")]` there. In both cases add the README's `help`
   recipe, which takes `*args` and runs `@just default help "$@"`, so `just help`
-  lists every command and `just help <command>` explains one.
+  lists every command and `just help <command>` explains one. Add the README's
+  `completions` recipe next to it as well, which takes `*args` and runs
+  `@just default --completions "$@"`. It gives Tab completion for every
+  command of the new layout, so show it in the proposed listing.
 - just-more needs its recipe named `default` in every project, with an
   empty body. Without it `just help <command>` explains nothing. If an existing `default` or `help` recipe only lists the recipes,
   as `just --list` does, replace it and give it a row in the old-to-new table.
@@ -267,10 +270,12 @@ _myapp_test:
   each menu and its specific helpers together in the imported file. Imports share
   a namespace. Preserve existing native modules and optional imports. Don't
   introduce module prefixes just to split files.
-- Add the just-more `default` and `help` recipes and set what bare `just`
-  does exactly as the proposal said. Keep an existing `completions` recipe
-  unless a change was approved. Follow the README for the default recipe, the groups and optional
-  completions. Never install shell completions globally as part of this setup.
+- Add the just-more `default`, `help` and `completions` recipes, next to
+  each other, and set what bare `just` does exactly as the proposal said. If
+  the project has its own `completions` recipe, keep it unless a change was
+  approved. Follow the README for the default recipe and the groups. Never
+  install shell completions globally as part of this setup. That stays my
+  step.
 - Update the agreed documentation and callers. Keep the diff focused.
 
 ## 4. Verify and report
@@ -292,3 +297,14 @@ routing. Use an isolated harmless fixture if needed.
 
 Review the diff, including new files. Summarize installed versions, changed files,
 a few useful commands to try, checks performed and anything left unverified.
+End with how I turn on Tab completion. Find out which shell I use, from
+`$SHELL` or my login shell, and give only the steps for that one, as commands
+I can paste. Take them from the README section
+[Shell completions](https://github.com/bartTC/just-more/blob/main/README.md#shell-completions):
+
+- Fish: `just completions fish --install`, then a new session. It works in
+  every project from then on.
+- Zsh: `source <(just completions zsh)` after `compinit`, run in the
+  project. It covers that project for the current session.
+
+If I use another shell, say that just-more completes only in Fish and Zsh.

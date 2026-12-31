@@ -7,6 +7,16 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- `just completions fish --install` replaces the reader of an older
+  just-more, so running it again after an upgrade is enough. It no longer
+  needs the old version to uninstall first.
+- When the Fish completion file is not just-more's own, the error says so
+  and tells you to remove it.
+- The setup prompt always adds the `completions` recipe and ends with the
+  command that turns on Tab completion.
+
 ## [0.7.0] - 2026-12-31
 
 ### Added
