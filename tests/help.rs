@@ -49,12 +49,17 @@ test *args:
 [script("just-more")]
 check *args:
     recipe = "_run check"
-    args = "[path]"
+    flags = ["--fast"]
     help = "Check everything."
 
     [types]
     recipe = "_run types"
     help = "Check the types."
+
+    [files]
+    recipe = "_run check"
+    args = "[path]"
+    help = "Check the given paths."
 
 # Lint the sources.
 [positional-arguments]
@@ -202,7 +207,7 @@ fn every_word_after_a_command_reaches_the_recipe() {
         (&["test", "js", "unit", "--help"], "vitest --help"),
         (&["lint", "-h"], "lint -h"),
         (&["lint", "--help"], "lint --help"),
-        (&["check", "-h"], "check -h"),
+        (&["check", "files", "-h"], "check -h"),
     ] {
         assert_eq!(just(&dir, args), format!("ran {ran}\n"), "{args:?}");
     }
@@ -230,42 +235,39 @@ fn flags_ask_for_no_help_from_a_menu() {
     }
 }
 
-/// The menu never answers the flags, not even for a command that declares
-/// no arguments. Whatever the recipe runs gets them.
+/// The menu never answers the flags itself. It counts them like any other
+/// word, so a command that declares no arguments rejects them, and one that
+/// takes arguments passes them on.
 #[test]
-fn flags_pass_the_argument_check_of_a_command_without_arguments() {
+fn flags_count_as_arguments() {
     let dir = project();
-    for (args, ran) in [
-        (&["test", "js", "e2e", "-h"][..], "playwright -h"),
-        (&["test", "js", "e2e", "--help"], "playwright --help"),
-        (&["test", "js", "e2e", "--", "-h"], "playwright -h"),
-        (
-            &["test", "js", "e2e", "-h", "--help"],
-            "playwright -h --help",
-        ),
+    for args in [
+        &["test", "js", "e2e", "-h"][..],
+        &["test", "js", "e2e", "--", "-h"],
+        &["api", "docs", "build", "pdf", "-h"],
     ] {
-        assert_eq!(just(&dir, args), format!("ran {ran}\n"), "{args:?}");
+        let error = usage_error(&dir, args);
+        assert!(error.starts_with("Unexpected argument \"-h\"."), "{error}");
     }
-    // A recipe without parameters has nowhere to put the flag, and `just`
-    // says so before it runs anything.
-    let out = invoke(&dir, &["api", "docs", "build", "pdf", "-h"]);
-    let error = String::from_utf8(out.stderr).unwrap();
-    assert_eq!(out.status.code(), Some(1));
-    assert!(out.stdout.is_empty());
-    assert!(error.contains("does not contain recipe `-h`"), "{error}");
-    assert!(!error.contains("Render the API manual."), "{error}");
-    // Words are still the menu's to count, with or without flags among them.
-    let error = usage_error(&dir, &["test", "js", "e2e", "-h", "extra"]);
+    let error = usage_error(&dir, &["test", "js", "e2e", "--help"]);
     assert!(
-        error.starts_with("Unexpected argument \"extra\"."),
+        error.starts_with("Unexpected argument \"--help\".\n\njust test js e2e\n"),
         "{error}"
     );
+    assert!(error.contains("Run the browser tests."), "{error}");
+    // The menu's own command takes no words but its flags. A path needs the
+    // command `files`, and a flag-shaped word counts as that argument.
+    assert_eq!(just(&dir, &["check", "--fast"]), "ran check --fast\n");
     assert_eq!(
-        just(&dir, &["check", "--fast", "src"]),
-        "ran check --fast src\n"
+        just(&dir, &["check", "files", "--fast"]),
+        "ran check --fast\n"
     );
-    let error = usage_error(&dir, &["check", "--fast", "src", "lib"]);
-    assert!(error.starts_with("Unexpected argument \"lib\"."), "{error}");
+    let error = usage_error(&dir, &["check", "--fast", "src"]);
+    assert!(error.starts_with("Unknown command \"src\"."), "{error}");
+    assert_eq!(
+        just(&dir, &["test", "py", "-k", "login", "-x"]),
+        "ran pytest -k login -x\n"
+    );
 }
 
 #[test]
@@ -291,10 +293,11 @@ fn a_double_dash_hands_the_rest_to_the_recipe() {
         // Only the first one is ours. Later ones belong to the recipe.
         (&["test", "py", "--", "--", "-x"], "pytest -- -x"),
         (&["test", "py", "a", "--", "b"], "pytest a -- b"),
-        // The menu's own command gets a word that would otherwise ask for help
+        // A command of its own takes a word that would otherwise ask for help
         // or name a subcommand.
-        (&["check", "--", "help"], "check help"),
-        (&["check", "--", "types"], "check types"),
+        (&["check", "files", "--", "help"], "check help"),
+        (&["check", "files", "help"], "check help"),
+        (&["check", "files", "--", "types"], "check types"),
         (&["check", "types"], "types"),
         (&["lint", "--", "help"], "lint help"),
     ] {
@@ -305,8 +308,11 @@ fn a_double_dash_hands_the_rest_to_the_recipe() {
 #[test]
 fn a_double_dash_is_not_counted_as_an_argument() {
     let dir = project();
-    assert_eq!(just(&dir, &["check", "--", "src"]), "ran check src\n");
-    let error = usage_error(&dir, &["check", "--", "src", "lib"]);
+    assert_eq!(
+        just(&dir, &["check", "files", "--", "src"]),
+        "ran check src\n"
+    );
+    let error = usage_error(&dir, &["check", "files", "--", "src", "lib"]);
     assert!(error.starts_with("Unexpected argument \"lib\"."), "{error}");
     let error = usage_error(&dir, &["test", "js", "e2e", "--", "help"]);
     assert!(
@@ -430,4 +436,33 @@ fn completions_offer_the_same_paths_after_either_help() {
     for prefix in ["test -h", "test --help", "test py help", "help build"] {
         assert!(choices(prefix).is_empty(), "{prefix}");
     }
+}
+
+/// A parent takes no argument, so `--` cannot make the next word one.
+#[test]
+fn a_double_dash_does_not_give_a_parent_an_argument() {
+    let dir = project();
+    let error = usage_error(&dir, &["check", "--", "help"]);
+    assert!(error.starts_with("Unknown command \"help\"."), "{error}");
+    let error = usage_error(&dir, &["check", "--", "types"]);
+    assert!(error.starts_with("Unknown command \"types\"."), "{error}");
+    let error = usage_error(&dir, &["test", "js", "bogus"]);
+    assert!(
+        error.starts_with("Unknown command \"js bogus\"."),
+        "{error}"
+    );
+}
+
+/// A group with no command of its own lists its commands and exits 0.
+#[test]
+fn a_group_alone_lists_its_commands() {
+    let dir = project();
+    let listing = just(&dir, &["test", "js"]);
+    assert_eq!(listing, just(&dir, &["test", "help", "js"]));
+    assert!(listing.contains("just test js unit [args...]"), "{listing}");
+    assert!(!listing.contains("ran "), "{listing}");
+    assert_eq!(
+        just(&dir, &["api", "docs", "build"]),
+        just(&dir, &["api", "docs", "help", "build"])
+    );
 }

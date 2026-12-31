@@ -178,14 +178,19 @@ fn long_help_is_only_shown_for_the_requested_command() {
 }
 
 #[test]
-fn runnable_parents_list_children_and_use_the_longest_match() {
+fn groups_list_their_commands_and_pass_arguments_on() {
     let help = just(&["docs", "help", "check"]);
-    assert!(help.contains("just docs check <chapter>"));
+    assert!(help.contains("just docs check chapter <name>"));
     assert!(help.contains("just docs check links"));
     assert_eq!(just(&["docs", "check", "links"]), "Checking links\n");
     assert_eq!(
-        just(&["docs", "check", "Getting started"]),
+        just(&["docs", "check", "chapter", "Getting started"]),
         "Checking Getting started\n"
+    );
+    // A chapter may be named like a command, since a word is never both.
+    assert_eq!(
+        just(&["docs", "check", "chapter", "links"]),
+        "Checking links\n"
     );
     assert_eq!(just(&["docs", "build", "pdf"]), "Rendering pdf\n");
 }
@@ -194,19 +199,14 @@ fn runnable_parents_list_children_and_use_the_longest_match() {
 fn invalid_arguments_never_start_a_target() {
     for (args, message, usage) in [
         (
-            &["docs", "check"][..],
-            "Missing required argument <chapter>.",
-            "just docs check <chapter>",
+            &["docs", "check", "chapter"][..],
+            "Missing required argument <name>.",
+            "just docs check chapter <name>",
         ),
         (
             &["docs", "build", "pdf", "extra"],
             "Unexpected argument \"extra\".",
             "just docs build pdf",
-        ),
-        (
-            &["docs", "build"],
-            "Missing subcommand.",
-            "just docs build <command> [arguments]",
         ),
         (
             &["docs", "typo"],
@@ -223,6 +223,19 @@ fn invalid_arguments_never_start_a_target() {
             "{error}"
         );
     }
+}
+
+/// A group is a level of the menu and lists its commands as the menu does.
+#[test]
+fn group_alone_lists_its_commands() {
+    let out = invoke(&["docs", "build"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(out.stderr.is_empty());
+    let listing = String::from_utf8(out.stdout).unwrap();
+    assert!(listing.starts_with("just docs build <command> [arguments]\n"));
+    assert!(listing.contains("  just docs build pdf    Build the PDF manual."));
+    assert!(!listing.contains("check"));
+    assert_eq!(listing, just(&["docs", "help", "build"]));
 }
 
 #[test]
@@ -249,7 +262,7 @@ fn expanded_lists_full_commands_and_only_short_descriptions() {
         "  Deploy\n",
         "just docs build pdf",
         "Build the PDF manual.",
-        "just docs check <chapter>",
+        "just docs check chapter <name>",
         "just docs check links",
         "  Deploy › Production\n",
         "  Ops › AWS › Data\n    just ops aws data sync [app] ",

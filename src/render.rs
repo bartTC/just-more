@@ -224,9 +224,8 @@ fn expand<'a>(catalog: &'a Catalog, path: &str, sections: &mut Vec<Section<'a>>)
             match catalog.branches.get(name) {
                 Some(Branch::Module(module)) => expand(module, &format!("{full} "), sections),
                 Some(Branch::Menu(menu)) if !menu.is_empty() => {
-                    let mut chars = full.chars();
                     let title = if entry.label.is_empty() {
-                        chars.next().unwrap_or_default().to_uppercase().to_string() + chars.as_str()
+                        crate::title(&full)
                     } else {
                         format!("{path}{}", entry.label)
                     };

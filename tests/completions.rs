@@ -50,7 +50,8 @@ fn fish_data_includes_each_level_and_stops_at_leaves() {
             .collect::<Vec<_>>()
     };
     assert_eq!(choices(""), ["cloud", "help", "completions"]);
-    assert_eq!(choices("cloud deploy"), ["region"]);
+    // The flag of deploy comes before its group, as the listing shows it.
+    assert_eq!(choices("cloud deploy"), ["--plan", "region"]);
     assert_eq!(choices("cloud deploy region"), ["eu", "us"]);
     assert_eq!(choices("cloud deploy region eu"), ["blue", "blueberry"]);
     let blue = "cloud deploy region eu blue";

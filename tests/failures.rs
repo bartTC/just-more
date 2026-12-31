@@ -254,3 +254,102 @@ fn default_recipe_must_leave_its_body_empty() {
         "{out:?}"
     );
 }
+
+#[test]
+fn parents_with_commands_below_take_no_arguments_or_clashing_flags() {
+    let dir = tempdir().unwrap();
+    let menu = |body: &str| {
+        format!("[positional-arguments]\n[script(\"just-more\")]\ndocs *args:\n{body}")
+    };
+    for (body, expected) in [
+        (
+            menu(
+                "    [build]\n    recipe = '_echo'\n    args = '[file]'\n    help = 'Build.'\n\n    [build.html]\n    recipe = '_echo html'\n    help = 'Build HTML.'\n",
+            ),
+            "build takes arguments and has commands below it, so a word after it could be either. Give the arguments a command of their own, or list fixed words in flags.",
+        ),
+        (
+            menu(
+                "    recipe = '_echo'\n    args = '[file]'\n    help = 'Docs.'\n\n    [html]\n    recipe = '_echo html'\n    help = 'Build HTML.'\n",
+            ),
+            "The menu's own command takes arguments and has commands below it, so a word after it could be either.",
+        ),
+        (
+            menu(
+                "    [build]\n    recipe = '_echo'\n    flags = ['html']\n    help = 'Build.'\n\n    [build.html]\n    recipe = '_echo html'\n    help = 'Build HTML.'\n",
+            ),
+            "build has the flag \"html\", which is also a command below it.",
+        ),
+        (
+            menu(
+                "    recipe = '_echo'\n    flags = ['html']\n    help = 'Docs.'\n\n    [html]\n    recipe = '_echo html'\n    help = 'Build HTML.'\n",
+            ),
+            "The menu's own command has the flag \"html\", which is also a command below it.",
+        ),
+    ] {
+        fs::write(dir.path().join("Justfile"), body).unwrap();
+        let out = just_at(dir.path()).args(["docs", "help"]).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains(expected),
+            "{out:?}"
+        );
+    }
+}
+
+#[test]
+fn parents_accept_their_flags_and_reject_other_words() {
+    let dir = tempdir().unwrap();
+    fs::write(
+        dir.path().join("Justfile"),
+        r#"[positional-arguments]
+[script("just-more")]
+docs *args:
+    recipe = "_echo"
+    flags = ["--all"]
+    help = "Docs."
+
+    [html]
+    recipe = "_echo html"
+    help = "Build HTML."
+
+    [build]
+    recipe = "_echo build"
+    flags = ["--fast"]
+    help = "Build."
+
+    [build.pdf]
+    recipe = "_echo pdf"
+    help = "Build PDF."
+
+[positional-arguments]
+_echo +args:
+    @printf '%s\n' "$@"
+"#,
+    )
+    .unwrap();
+    let run = |args: &[&str]| just_at(dir.path()).args(args).output().unwrap();
+    assert_eq!(
+        String::from_utf8(run(&["docs", "--all"]).stdout).unwrap(),
+        "--all\n"
+    );
+    assert_eq!(
+        String::from_utf8(run(&["docs", "build", "--fast"]).stdout).unwrap(),
+        "build\n--fast\n"
+    );
+    // The menu's own command and a named parent both list the menu for a word that is not a flag.
+    let typo = run(&["docs", "typo"]);
+    assert_eq!(typo.status.code(), Some(2));
+    assert!(typo.stdout.is_empty());
+    assert_eq!(
+        String::from_utf8(typo.stderr).unwrap().lines().next(),
+        Some("Unknown command \"typo\".")
+    );
+    let extra = run(&["docs", "build", "extra"]);
+    assert_eq!(extra.status.code(), Some(2));
+    assert!(extra.stdout.is_empty());
+    assert_eq!(
+        String::from_utf8(extra.stderr).unwrap().lines().next(),
+        Some("Unknown command \"build extra\".")
+    );
+}

@@ -47,6 +47,10 @@ for your approval before installing anything or editing files.
 
 ## Usage
 
+This section walks through one example project. For every setting of a menu
+on its own, with the calls that work and those that don't, see
+[CONFIGURATION.md](CONFIGURATION.md).
+
 ### What the example contains
 
 Save the [example Justfile](https://raw.githubusercontent.com/bartTC/just-more/main/example/Justfile) as `Justfile` in an empty
@@ -66,8 +70,9 @@ just
 │       ├── build
 │       │   ├── html
 │       │   └── pdf
-│       ├── check <chapter>
-│       └── check links
+│       └── check
+│           ├── chapter <name>
+│           └── links
 └── Operations
     ├── just deploy
     │   ├── status
@@ -122,11 +127,11 @@ description in both `just --list` and the `just-more` overview.
 [positional-arguments]
 [script("just-more")]
 docs *args:
-    [Build.html]
+    [build.html]
     recipe = "_render html"
     help = "Build the HTML manual."
 
-    [Build.pdf]
+    [build.pdf]
     recipe = "_render pdf"
     help = "Build the PDF manual."
     long_help = """
@@ -135,14 +140,12 @@ docs *args:
     To check for broken links first, run `just docs check links`.
     """
 
-    # `just docs check links` runs the command `links` below, not this one.
-    # For a chapter of that name, type `just docs check -- links`.
-    [Check]
+    [check.chapter]
     recipe = "_check"
-    args = "<chapter>"
+    args = "<name>"
     help = "Check a chapter by name."
 
-    [Check.links]
+    [check.links]
     recipe = "_links"
     help = "Check all links in the manual."
 ```
@@ -171,7 +174,7 @@ Follow `just docs build pdf` through the example.
    file and pass its path to `just-more`. With `[positional-arguments]`, the
    words `build` and `pdf` follow the path as separate arguments.
 2. **Find the command.** Each part of a table's name is one word of the
-   command, typed in lowercase. `[Build.pdf]` is `build pdf`, and `Build`
+   command, typed in lowercase. `[build.pdf]` is `build pdf`, and `Build`
    is also the heading the two build commands share in the help.
    `[group("Development")]` above the recipe is Just's own attribute. It
    names the heading that `docs` is listed under and is never typed.
@@ -192,14 +195,15 @@ just help docs build pdf
 
 `help` is the only word a menu keeps for itself, and only as its first word.
 Everything after a command goes to the recipe unchanged, so a tool behind a
-menu keeps its own `help`, `-h` and `--help`.
+menu keeps its own `help`, `-h` and `--help`. A flag counts as an argument
+like any other word, so the command has to declare it in `args`.
 
 | Call | Result |
 | --- | --- |
-| `just docs help check` | The menu describes `check`. |
-| `just docs check help` | Runs the recipe with the chapter `help`. |
-| `just docs check -h` | Runs the recipe with the chapter `-h`. |
-| `just docs build pdf -h` | Passes `-h` to the recipe, like every word that starts with `-`. This recipe takes no such argument, so `just` reports an error. |
+| `just docs help check` | The menu lists the commands of `check`. |
+| `just docs check chapter help` | Runs the recipe with the chapter `help`. |
+| `just docs check chapter -h` | Runs the recipe with the chapter `-h`. |
+| `just docs build pdf -h` | Fails with `Unexpected argument "-h".`, because the command declares no arguments. |
 | `just docs -h` | Fails, because the menu has no command `-h`. |
 
 ### Extend one branch
@@ -223,15 +227,15 @@ deploy *args:
     recipe = "_deploy release staging"
     help = "Deploy to staging."
 
-    [Production.status]
+    [production.status]
     recipe = "_deploy status production"
     help = "Show the production release."
 
-    [Production.prepare]
+    [production.prepare]
     recipe = "_deploy prepare production"
     help = "Prepare the production release."
 
-    [Production.publish]
+    [production.publish]
     recipe = "_deploy publish production"
     help = "Publish the production release."
 ```
@@ -357,7 +361,7 @@ directory before editing the Justfile.
 | `just-more --tree` | A compact tree of command paths and arguments. |
 
 The compact overview counts each runnable command once,
-including nested commands. For example, `docs check` and `docs check links`
+including nested commands. For example, `docs check chapter` and `docs check links`
 both count. Group headings are excluded.
 
 The default is `[script("just-more")]`, equivalent to
@@ -374,10 +378,12 @@ commands, and `just --list` uses Just's own formatting.
 ## Menu configuration
 
 Each table with a `recipe` defines one command, and each part of the table's
-name is one word of it: `[Build.pdf]` is `build pdf`. A command can also
+name is one word of it: `[build.pdf]` is `build pdf`. A command can also
 stand [outside any group, and groups can nest](#group-commands-or-leave-them-ungrouped).
 Groups appear in declaration order. A name is a single word without spaces.
-The longest match wins, so `check links` takes precedence over `check`. Any remaining
+A command either takes arguments or has commands below it, so a word is
+never both. [CONFIGURATION.md](CONFIGURATION.md) shows every setting step by
+step, with the calls that work and those that don't. Any remaining
 arguments follow the fixed arguments in `recipe`, preserving quoted values
 such as `"Getting started"` as a single argument.
 
@@ -387,13 +393,13 @@ such as `"Getting started"` as a single argument.
 | `help` | Short description for menus and shell completions. Keep it to one line, preferably 80 characters at most. |
 | `long_help` | Optional detailed text for `help`, of any length and with several paragraphs if needed. Falls back to `help` if missing or blank. |
 | `args` | Optional usage text. Use `<required>`, `[optional]`, `<values...>` (one or more) or `[values...]` (zero or more). |
-| `flags` | Optional literal suggestions, e.g. `["fast", "verbose"]`. |
+| `flags` | Optional fixed words, e.g. `["--all", "fast"]`. On a command with commands below it, they are the only words it takes besides those commands. On any other command they are suggestions, and each allows one more word. |
 | `shorthand` | Optional regular expression matching a single argument as an alias. |
 
 The menu checks argument counts. If an argument is missing or unexpected,
 `just-more` identifies it and shows help for that command. Target recipes
-validate the values. Words that start with `-`, such as `--verbose` or `-h`, are never
-counted as unexpected. They always reach the recipe.
+validate the values. Words that start with `-`, such as `--verbose` or `-h`,
+count like any other word.
 Detailed help preserves paragraphs and wraps at 80 columns or the terminal
 width, whichever is smaller. If the command also has subcommands, only the
 requested command expands. Its children keep their short descriptions.
@@ -403,7 +409,7 @@ Two fields can stand at the top of a menu, above its first table:
 
 | Field | Meaning |
 | --- | --- |
-| `label` | Optional heading for the menu in `just help`, such as `"Database"` for a recipe named `db`. Without it, the heading is the recipe's name with a capital letter. |
+| `label` | Optional heading for the menu in `just help`, such as `"Database"` for a recipe named `db`. Without it, the heading is the recipe's name with a capital letter. A group takes a `label` in its own table the same way: `[aws]` with `label = "AWS & Azure"` is typed `aws` and shown under that heading. |
 | `recipe`, `help` and the other command fields | The command [the menu runs itself](#let-a-menu-run-a-command-itself). |
 
 ### Group commands or leave them ungrouped
@@ -415,11 +421,14 @@ help, so a menu can mix three forms:
 - `[status]` is a command without a group: `just ops status`. Use it for a
   small menu where a heading would only repeat the menu's name.
 - `[AWS.templates]` is `just ops aws templates` under the heading `AWS`.
-- `[AWS.Data.sync]` nests the group `Data` in `AWS`:
+- `[AWS.data.sync]` nests the group `Data` in `AWS`:
   `just ops aws data sync`. Groups can nest to any depth.
 
-The heading shows a group as the table spells it. The word you type is the
-same in lowercase.
+Write a group the way you type it. Its heading is the name with a capital
+letter: `[data]` is shown as `Data`. A name that has a capital letter
+already, such as `AWS` or `iOS`, is shown as it is written and still typed
+in lowercase. For any other heading, such as one with spaces, give the group
+a `label`.
 
 ```just
 # Operate the cloud setup.
@@ -435,7 +444,7 @@ ops *args:
     recipe = "_ops templates"
     help = "Compile the CloudFormation templates."
 
-    [AWS.Data.sync]
+    [AWS.data.sync]
     recipe = "_ops sync"
     args = "[app]"
     help = "Copy the data from another app."
@@ -471,9 +480,11 @@ only holds other groups gets no heading of its own.
 its nested groups, and `just ops help aws data` only the nested one.
 
 A group can run a command under its own name as well. Give its table the
-fields of a command next to the tables below it. In the example, `[Check]`
-has a `recipe` and `[Check.links]` is its subcommand, so both
-`just docs check intro` and `just docs check links` work.
+fields of a command next to the tables below it: `[check]` with a `recipe`
+above `[check.links]` makes both `just docs check` and
+`just docs check links` work. Such a command takes no `args`, because a
+word after it could then be an argument or a command. In the example the
+chapter has a command of its own, `just docs check chapter intro`.
 
 ### Let a menu run a command itself
 
@@ -506,13 +517,11 @@ Run every test.
 
 A menu with only this command is listed like an ordinary recipe, as
 `just test` without arguments. Next to other commands it makes the menu a
-runnable parent. `args` and `flags` then describe what bare `just check`
-accepts, and `just check help` lists it with its subcommands.
-
-The first word after such a menu can be a subcommand, `help` or an argument
-of the menu's own command. Put `--` in front to make it an argument:
-`just check -- help` runs the menu's own command with the argument `help`.
-A leading `--` works after every command and is not passed on.
+runnable parent: `just test` runs every suite next to `just test py`. Such a
+parent declares no `args`, and just-more refuses a menu where it does. Its
+`flags` list the fixed words it takes, such as `flags = ["--all"]` for
+`just test --all`. Every other word after it has to be a command, and free
+arguments go to a command of their own, such as `just test py -k login`.
 
 ### Keep an old command name
 
@@ -525,7 +534,7 @@ working next to the menu command.
 [positional-arguments]
 [script("just-more")]
 test *args:
-    [Py]
+    [py]
     recipe = "_test_py"
     args = "[args...]"
     help = "Run the Python tests."
@@ -602,7 +611,7 @@ just demo docs
 just demo docs help build
 just demo help docs build pdf
 just demo docs build pdf
-just demo docs check "Getting started"
+just demo docs check chapter "Getting started"
 ```
 
 ### Build and test

@@ -16,9 +16,12 @@ approved, implement the agreed changes and verify them.
   requires just 1.60.0 or later. Reuse compatible installations. Distinguish a
   missing tool from a PATH problem.
 - Consult the
-  [just-more README](https://github.com/bartTC/just-more/blob/main/README.md)
-  and the
-  [example Justfile](https://github.com/bartTC/just-more/blob/main/example/Justfile).
+  [just-more README](https://github.com/bartTC/just-more/blob/main/README.md),
+  the
+  [example Justfile](https://github.com/bartTC/just-more/blob/main/example/Justfile)
+  and [CONFIGURATION.md](https://github.com/bartTC/just-more/blob/main/CONFIGURATION.md).
+  The last one shows every setting of a menu step by step, with the calls
+  that work and those that don't. Read it before you design a menu.
   Prefer local documentation matching the version you plan to use when available.
 - Read the project's Justfile, its imports, optional local overrides and native
   modules. If just is available, use `just --dump --dump-format json` and
@@ -73,7 +76,7 @@ approved, implement the agreed changes and verify them.
          just docs build pdf              Build the PDF manual.
 
        Docs › Check
-         just docs check <chapter>        Check a chapter by name.
+         just docs check chapter <name>   Check a chapter by name.
          just docs check links            Check all links in the manual.
 
      Operations ─────────────────────────────────────────────────────────────────────
@@ -111,17 +114,26 @@ approved, implement the agreed changes and verify them.
 - Group related tasks by application or workflow. Prefer short paths. Keep
   genuinely project-wide commands at the top level. For example, `just test`
   makes sense there if it runs the whole project's tests.
-- Inside a menu, every part of a table's name is a word I type, in lowercase:
-  `[AWS.templates]` is `just ops aws templates`, and `AWS` is also the
-  heading of that group in the help. So use a group only where the extra word
+- Inside a menu, every part of a table's name is a word I type. Write it in
+  lowercase: `[build.pdf]` is `just docs build pdf` under the heading
+  `Build`. Keep capitals only where the heading needs them, as in
+  `[AWS.templates]` for `just ops aws templates` under `AWS`. For a heading
+  with spaces or another word, set `label` in the group's table. So use a group only where the extra word
   makes the command clearer. Leave the commands of a small menu ungrouped, as
   in `[load]`. A group must say something the menu name doesn't, so no
   `Dependencies` group in a `deps` menu. Group a larger menu by what the
-  commands act on, as in `[Build.html]` and `[Build.pdf]`. Nest groups, as
-  in `[AWS.Data.sync]`, only if one level isn't enough. A name is a single
-  word without spaces. See the
-  README section
-  [Group commands or leave them ungrouped](https://github.com/bartTC/just-more/blob/main/README.md#group-commands-or-leave-them-ungrouped).
+  commands act on, as in `[build.html]` and `[build.pdf]`. Nest groups, as
+  in `[AWS.data.sync]`, only if one level isn't enough. A name is a single
+  word without spaces. See steps 4 and 5 of
+  [CONFIGURATION.md](https://github.com/bartTC/just-more/blob/main/CONFIGURATION.md).
+- A command either takes arguments or has commands below it, never both.
+  `just test` can run every suite next to `just test py`, but only `py` can
+  declare `args`. A command with commands below it can still take fixed
+  words, listed in `flags`, as in `flags = ["--all"]` for `just test --all`.
+  just-more refuses a menu that breaks this rule, so give free arguments a
+  command of their own, as in `[check.chapter]` next to `[check.links]`.
+  Steps 10 to 12 of [CONFIGURATION.md](https://github.com/bartTC/just-more/blob/main/CONFIGURATION.md)
+  show each case.
 - Put Just's own attribute `[group("Name")]` above each menu, as in
   `[group("Development")]` above `test` and `[group("Operations")]` above
   `ops`, and a one-line comment above the recipe as its summary. The groups
@@ -145,7 +157,8 @@ approved, implement the agreed changes and verify them.
   body, its comments, the called script's own help and the project
   documentation. Don't invent behavior. `just <menu> help <command>`
   shows it. Arguments after a command, `-h` and `--help` included, go to the
-  wrapped script. Write these texts during implementation. They
+  wrapped script. They count as arguments, so a command that passes flags on
+  declares `args = "[args...]"`. Write these texts during implementation. They
   need no approval, so don't show them in the proposal.
 - For each recipe moved into a menu, recommend a single public command and a
   private implementation named `_<menu>_<action>`. If `just test` only tests
@@ -213,9 +226,9 @@ _myapp_test:
     @echo "Running the MyApp tests"
 ```
 
-- Users type `just myapp test`. In a group, the table is `[Checks.test]`
+- Users type `just myapp test`. In a group, the table is `[checks.test]`
   and the command `just myapp checks test`. Write each word of a command as
-  its own table, as in `[Build.html]` for `build html`. A quoted name with
+  its own table, as in `[build.html]` for `build html`. A quoted name with
   a space is an error.
 - Apply only approved renames. Mark implementation recipes `[private]` and
   prefix their names with the menu name as shown above. Private recipes remain

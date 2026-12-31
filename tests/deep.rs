@@ -136,9 +136,15 @@ fn every_level_limits_help_to_whole_words_in_its_branch() {
 fn longest_match_keeps_user_arguments_intact_and_rejects_bad_arity() {
     let parent = ["deploy", "region", "eu", "blue", "publish"];
     assert_eq!(
-        stdout(&mut cloud(&["deploy", "a", "b", "c"])),
-        "deploy\na\nb\nc\n"
+        stdout(&mut cloud(&["deploy", "--plan"])),
+        "deploy\n--plan\n"
     );
+    // Deploy takes no free words, so a word after it is an unknown command.
+    let unknown = cloud(&["deploy", "a", "b", "c"]).output().unwrap();
+    assert_eq!(unknown.status.code(), Some(2));
+    assert!(unknown.stdout.is_empty());
+    let error = String::from_utf8(unknown.stderr).unwrap();
+    assert_eq!(error.lines().next(), Some("Unknown command \"deploy a\"."));
     assert_eq!(stdout(&mut cloud(&parent[..3])), "eu\n");
     assert_eq!(
         stdout(cloud(&parent).args(["dry-run", "fast"])),
@@ -153,6 +159,28 @@ fn longest_match_keeps_user_arguments_intact_and_rejects_bad_arity() {
         assert_eq!(out.status.code(), Some(2));
         assert!(out.stdout.is_empty());
     }
+}
+
+#[test]
+fn a_parent_passes_its_flags_and_rejects_other_words() {
+    assert_eq!(
+        stdout(&mut cloud(&["deploy", "--", "--plan"])),
+        "deploy\n--plan\n"
+    );
+    let unknown = cloud(&["deploy", "--plan", "extra"]).output().unwrap();
+    assert_eq!(unknown.status.code(), Some(2));
+    assert!(unknown.stdout.is_empty());
+    let error = String::from_utf8(unknown.stderr).unwrap();
+    assert_eq!(
+        error.lines().next(),
+        Some("Unknown command \"deploy extra\".")
+    );
+    // A command without commands below it still checks its words as arguments.
+    let extra = cloud(&["deploy", "region", "us", "status", "--foo"])
+        .output()
+        .unwrap();
+    assert_eq!(extra.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&extra.stderr).contains("Unexpected argument \"--foo\"."));
 }
 
 #[test]

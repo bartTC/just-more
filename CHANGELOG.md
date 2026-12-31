@@ -9,6 +9,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `CONFIGURATION.md` shows every setting step by step, each with its
+  Justfile, its listing and the calls that work and that don't.
 - Headings come from Just's own `[group("Name")]` attribute on a recipe, a
   menu or an ordinary one. `just`, `just help`, the tree and `just --list`
   show the same headings. A recipe without a group is listed first, without
@@ -18,10 +20,14 @@ and this project uses [Semantic Versioning](https://semver.org/).
   as `just test`, and in `[Check]` above `[Check.links]` as
   `just docs check`.
 - `label` at the top of a menu sets its heading in `just help`, such as
-  `label = "Database"` for a recipe named `db`.
+  `label = "Database"` for a recipe named `db`. A group takes one in its
+  own table: `[aws]` with `label = "AWS & Azure"` is typed `aws`.
 
 ### Changed
 
+- The heading of a group is its name with a capital letter, so `[build.pdf]`
+  is shown under `Build`. A name with a capital letter of its own, such as
+  `AWS` or `iOS`, is shown as written.
 - Every part of a table's name is a word of the command, typed in lowercase.
   `[AWS.console]` in the menu `ops` is `just ops aws console` under the
   heading `AWS`. Until now a group was only a heading and the command was
@@ -35,6 +41,23 @@ and this project uses [Semantic Versioning](https://semver.org/).
   `Ops`, then `Ops › AWS` for a group of that menu. Their commands are
   indented four spaces. A menu without a heading still has a rule of its own.
 - The tree nests the commands of a menu by their words.
+- A command either takes arguments or has commands below it. A menu where a
+  command, or the menu itself, declares `args` next to commands below it no
+  longer loads, and the error names the way out. Until now the longest
+  command won and `--` forced an argument, so `just docs check links` could
+  never check a chapter named `links`. Give the arguments a command of their
+  own, as in `[Check.chapter]`.
+- A command with commands below it takes the fixed words in its `flags` and
+  nothing else: `flags = ["--all"]` at the top of `test` allows
+  `just test --all` next to `just test py`. A flag named like a command
+  below it is an error.
+- A word that starts with `-` counts as an argument like any other. A
+  command without `args` answers `just docs build pdf --foo` with
+  `Unexpected argument "--foo".` and its help, where `just` used to report
+  a missing recipe `--foo`. Declare `args = "[args...]"` for a command that
+  passes flags on.
+- A group alone, such as `just docs build`, lists its commands like the menu
+  does and no longer ends with `Missing subcommand.` and exit code 2.
 
 ### Removed
 

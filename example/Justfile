@@ -43,7 +43,7 @@
 #     just docs build pdf              Build the PDF manual.
 #
 #   Docs › Check
-#     just docs check <chapter>        Check a chapter by name.
+#     just docs check chapter <name>   Check a chapter by name.
 #     just docs check links            Check all links in the manual.
 #
 # Operations ─────────────────────────────────────────────────────────────────────
@@ -115,11 +115,11 @@ completions *args:
 [positional-arguments]
 [script("just-more")]
 docs *args:
-    [Build.html]
+    [build.html]
     recipe = "_render html"
     help = "Build the HTML manual."
 
-    [Build.pdf]
+    [build.pdf]
     recipe = "_render pdf"
     help = "Build the PDF manual."
     long_help = """
@@ -128,14 +128,12 @@ docs *args:
     To check for broken links first, run `just docs check links`.
     """
 
-    # `just docs check links` runs the command `links` below, not this one.
-    # For a chapter of that name, type `just docs check -- links`.
-    [Check]
+    [check.chapter]
     recipe = "_check"
-    args = "<chapter>"
+    args = "<name>"
     help = "Check a chapter by name."
 
-    [Check.links]
+    [check.links]
     recipe = "_links"
     help = "Check all links in the manual."
 
@@ -152,15 +150,15 @@ deploy *args:
     recipe = "_deploy release staging"
     help = "Deploy to staging."
 
-    [Production.status]
+    [production.status]
     recipe = "_deploy status production"
     help = "Show the production release."
 
-    [Production.prepare]
+    [production.prepare]
     recipe = "_deploy prepare production"
     help = "Prepare the production release."
 
-    [Production.publish]
+    [production.publish]
     recipe = "_deploy publish production"
     help = "Publish the production release."
 
@@ -177,7 +175,7 @@ ops *args:
     recipe = "_ops templates"
     help = "Compile the CloudFormation templates."
 
-    [AWS.Data.sync]
+    [AWS.data.sync]
     recipe = "_ops sync"
     args = "[app]"
     help = "Copy the data from another app."

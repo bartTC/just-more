@@ -63,11 +63,11 @@ test *args:
     A failed test leaves a screenshot and a trace in `test-results/`. Open the trace with `just test report traces`.
     """
 
-    [Report.coverage]
+    [report.coverage]
     recipe = "_report coverage"
     help = "Show which lines the tests ran."
 
-    [Report.traces]
+    [report.traces]
     recipe = "_report traces"
     help = "Open the traces of failed tests."
 
@@ -84,11 +84,11 @@ deploy *args:
     recipe = "_deploy release staging"
     help = "Deploy to staging."
 
-    [Production.prepare]
+    [production.prepare]
     recipe = "_deploy prepare production"
     help = "Prepare the production release."
 
-    [Production.publish]
+    [production.publish]
     recipe = "_deploy publish production"
     help = "Publish the production release."
 

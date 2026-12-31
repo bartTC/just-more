@@ -29,14 +29,17 @@ default *args:
 [script("just-more")]
 check *args:
     recipe = "_check all"
-    args = "[path]"
     flags = ["fast"]
     help = "Check everything."
-    long_help = "Check everything, or only one path."
 
     [types]
     recipe = "_check types"
     help = "Check the types."
+
+    [files]
+    recipe = "_check"
+    args = "[path]"
+    help = "Check the given paths."
 
 # Build and check the manual.
 [positional-arguments]
@@ -99,10 +102,9 @@ fn menu_with_only_its_own_command_rejects_arguments() {
     assert!(!error.contains("Rendering"));
     let help = just(&dir, &["test", "help"]);
     assert_eq!(help, "just test\n\nRun every test.\n");
-    // The flag is the recipe's, which takes no arguments, so `just` reports it.
-    let out = invoke(&dir, &["test", "-h"]);
-    assert!(!out.status.success() && out.stdout.is_empty());
-    assert!(String::from_utf8_lossy(&out.stderr).contains("does not contain recipe `-h`"));
+    // A flag counts like any other word.
+    let error = usage_error(&dir, &["test", "-h"]);
+    assert!(error.starts_with("Unexpected argument \"-h\"."), "{error}");
 }
 
 #[test]
@@ -113,13 +115,13 @@ fn menu_with_only_its_own_command_is_listed_like_a_recipe() {
         overview.starts_with("just <command> [arguments]\n\n  just test   "),
         "{overview}"
     );
-    assert!(overview.contains("  just docs                 1 command    Build and check"));
-    assert!(overview.contains("  just check [fast] [path]  2 commands   Check everything."));
-    assert!(overview.contains("  just tools                1 command\n"));
+    assert!(overview.contains("  just docs          1 command    Build and check"));
+    assert!(overview.contains("  just check [fast]  3 commands   Check everything."));
+    assert!(overview.contains("  just tools         1 command\n"));
     assert_eq!(overview.matches("command").count(), 4, "{overview}");
     let tree = just(&dir, &["default", "--tree"]);
     assert!(
-        tree.starts_with("just\n├── just test  Run every test.\n├── just check [fast] [path]\n"),
+        tree.starts_with("just\n├── just test  Run every test.\n├── just check [fast]\n"),
         "{tree}"
     );
     let expanded = just(&dir, &["default", "--expanded"]);
@@ -131,26 +133,161 @@ fn menu_with_only_its_own_command_is_listed_like_a_recipe() {
 fn own_command_runs_beside_subcommands() {
     let dir = project();
     assert_eq!(just(&dir, &["check"]), "Checking all\n");
-    assert_eq!(
-        just(&dir, &["check", "fast", "src"]),
-        "Checking all fast src\n"
-    );
+    assert_eq!(just(&dir, &["check", "fast"]), "Checking all fast\n");
     assert_eq!(just(&dir, &["check", "types"]), "Checking types\n");
+    // The paths belong to a command of their own.
+    assert_eq!(just(&dir, &["check", "files", "src"]), "Checking src\n");
     let error = usage_error(&dir, &["check", "a", "b", "c"]);
     assert!(
-        error.starts_with("Unexpected argument \"c\".\n\njust check [command] [arguments]\n"),
+        error.starts_with("Unknown command \"a\".\n\njust check [command] [arguments]\n"),
         "{error}"
     );
     assert!(error.contains("just check types "));
     let help = just(&dir, &["check", "help"]);
     assert!(help.starts_with("just check [command] [arguments]\n"));
-    assert!(help.contains("  just check [fast] [path]   Check everything, or only one path."));
+    assert!(help.contains("  just check [fast]         Check everything.\n"));
+    assert!(help.contains("  just check files [path]   Check the given paths.\n"));
     let expanded = just(&dir, &["default", "--expanded"]);
-    assert!(expanded.contains("  just check [fast] [path]   Check everything.\n"));
+    assert!(expanded.contains("  just check [fast]         Check everything.\n"));
     let tree = just(&dir, &["default", "--tree"]);
     assert!(
-        tree.contains("├── just check [fast] [path]\n│   └── types\n"),
+        tree.contains("├── just check [fast]\n│   ├── types\n│   └── files [path]\n"),
         "{tree}"
+    );
+}
+
+/// A group below a runnable menu or a runnable group still lists its commands
+/// when it is called alone.
+#[test]
+fn groups_below_a_runnable_parent_list_their_commands() {
+    let dir = tempdir().unwrap();
+    let source = r#"[positional-arguments]
+[script("just-more")]
+test *args:
+    recipe = "_run all"
+    help = "Run every suite."
+
+    [Report.coverage]
+    recipe = "_run coverage"
+    help = "Show the coverage."
+
+    [Check]
+    recipe = "_run check"
+    help = "Run every check."
+
+    [Check.Links.external]
+    recipe = "_run external"
+    help = "Check the external links."
+
+[positional-arguments]
+_run *args:
+    @echo "ran $*"
+"#;
+    fs::write(dir.path().join("Justfile"), source).unwrap();
+    assert_eq!(just(&dir, &["test"]), "ran all\n");
+    assert_eq!(just(&dir, &["test", "check"]), "ran check\n");
+    let report = just(&dir, &["test", "report"]);
+    assert!(report.starts_with("just test report <command> [arguments]\n"));
+    assert_eq!(report, just(&dir, &["test", "help", "report"]));
+    let links = just(&dir, &["test", "check", "links"]);
+    assert!(links.contains("just test check links external"), "{links}");
+    assert!(!links.contains("coverage"), "{links}");
+    let error = usage_error(&dir, &["test", "check", "typo"]);
+    assert!(
+        error.starts_with("Unknown command \"check typo\"."),
+        "{error}"
+    );
+}
+
+/// Load a Justfile that breaks a rule and return what `just` printed.
+fn load_error(source: &str, args: &[&str]) -> String {
+    let dir = tempdir().unwrap();
+    fs::write(dir.path().join("Justfile"), source).unwrap();
+    let out = just_at(dir.path()).args(args).output().unwrap();
+    assert!(!out.status.success(), "{args:?}");
+    assert!(out.stdout.is_empty(), "{args:?}");
+    String::from_utf8(out.stderr).unwrap()
+}
+
+#[test]
+fn a_named_command_cannot_take_arguments_beside_commands_below_it() {
+    let source = r#"[positional-arguments]
+[script("just-more")]
+deploy *args:
+    [region]
+    recipe = "_deploy"
+    args = "<region>"
+    help = "Deploy one region."
+
+    [region.dry]
+    recipe = "_deploy dry"
+    help = "Dry run."
+
+_deploy *args:
+    @echo "deploy $@"
+"#;
+    let error = load_error(source, &["deploy"]);
+    assert!(
+        error.contains("region takes arguments and has commands below it, so a word after it could be either. Give the arguments a command of their own, or list fixed words in flags."),
+        "{error}"
+    );
+}
+
+#[test]
+fn the_menus_own_command_cannot_take_arguments_beside_commands_below_it() {
+    let source = r#"[positional-arguments]
+[script("just-more")]
+check *args:
+    recipe = "_check"
+    args = "[path]"
+    help = "Check everything."
+
+    [types]
+    recipe = "_check types"
+    help = "Check the types."
+
+[positional-arguments]
+_check *args:
+    @echo "checking $@"
+"#;
+    let error = load_error(source, &["check"]);
+    assert!(
+        error.contains("The menu's own command takes arguments and has commands below it, so a word after it could be either. Give the arguments a command of their own, or list fixed words in flags."),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_flag_cannot_share_its_name_with_a_command_below() {
+    let source = r#"[positional-arguments]
+[script("just-more")]
+deploy *args:
+    [region]
+    recipe = "_deploy"
+    flags = ["dry"]
+    help = "Deploy one region."
+
+    [region.dry]
+    recipe = "_deploy dry"
+    help = "Dry run."
+
+_deploy *args:
+    @echo "deploy $@"
+"#;
+    let error = load_error(source, &["deploy"]);
+    assert!(
+        error.contains("region has the flag \"dry\", which is also a command below it."),
+        "{error}"
+    );
+    let menu = source
+        .replace("deploy *args:\n    [region]\n    recipe = \"_deploy\"\n    flags = [\"dry\"]\n    help = \"Deploy one region.\"\n\n    [region.dry]\n    recipe = \"_deploy dry\"\n    help = \"Dry run.\"\n", "check *args:\n    recipe = \"_check\"\n    flags = [\"types\"]\n    help = \"Check everything.\"\n\n    [types]\n    recipe = \"_check types\"\n    help = \"Check the types.\"\n");
+    assert_ne!(menu, source);
+    let error = load_error(&menu, &["check"]);
+    assert!(
+        error.contains(
+            "The menu's own command has the flag \"types\", which is also a command below it."
+        ),
+        "{error}"
     );
 }
 

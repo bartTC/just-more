@@ -40,22 +40,96 @@ pub const NESTED: &str = " › ";
 /// menu's heading in the listing of every command.
 fn parse_menu(text: &str) -> Result<(Menu, String)> {
     let mut table: toml::Table = toml::from_str(text)?;
-    let label = match table.remove("label") {
-        Some(toml::Value::String(label)) => label,
-        Some(_) => return Err("Expected a string for label".into()),
-        None => String::new(),
-    };
+    let label = take_label(&mut table)?.unwrap_or_default();
     let mut menu = Menu::new();
     collect_group(&mut menu, "", "", table)?;
     menu.retain(|_, commands| !commands.is_empty());
+    check_parents(&menu)?;
     Ok((menu, label))
+}
+
+/// Turn the name of a menu or a group into its heading.
+///
+/// A lowercase name gets a capital letter. A name that has one already, such
+/// as `AWS` or `iOS`, is shown the way it is written.
+pub fn title(name: &str) -> String {
+    let mut chars = name.chars();
+    match chars.next() {
+        Some(first) if !name.contains(char::is_uppercase) => {
+            first.to_uppercase().chain(chars).collect()
+        }
+        _ => name.to_owned(),
+    }
+}
+
+/// Take the heading that a menu or a group sets for itself, which may hold
+/// spaces because nobody types it.
+fn take_label(table: &mut toml::Table) -> Result<Option<String>> {
+    match table.remove("label") {
+        Some(toml::Value::String(label)) => Ok(Some(label)),
+        Some(_) => Err("Expected a string for label".into()),
+        None => Ok(None),
+    }
+}
+
+/// Tell whether `name` is a command below `parent`. Every other command is
+/// below the menu's own, whose name is empty.
+fn below(parent: &str, name: &str) -> bool {
+    name != parent
+        && (parent.is_empty()
+            || name
+                .strip_prefix(parent)
+                .is_some_and(|rest| rest.starts_with(' ')))
+}
+
+/// Keep every word after a command unambiguous.
+///
+/// A command with commands below it takes no free arguments, since a word
+/// after it could then be either. It may list fixed words in `flags`, as long
+/// as none of them is the next word of a command below it.
+fn check_parents(menu: &Menu) -> Result<()> {
+    let commands = || menu.values().flatten();
+    for (parent, entry) in commands() {
+        let mut children = commands()
+            .filter(|(name, _)| below(parent, name))
+            .map(|(name, _)| {
+                name[parent.len()..]
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or_default()
+            })
+            .peekable();
+        if children.peek().is_none() {
+            continue;
+        }
+        let subject = if parent.is_empty() {
+            "The menu's own command"
+        } else {
+            parent
+        };
+        if !entry.args.is_empty() {
+            return Err(format!(
+                "{subject} takes arguments and has commands below it, so a word after it could \
+                 be either. Give the arguments a command of their own, or list fixed words in flags."
+            )
+            .into());
+        }
+        if let Some(flag) = children.find(|word| entry.flags.iter().any(|flag| flag == word)) {
+            return Err(format!(
+                "{subject} has the flag {flag:?}, which is also a command below it."
+            )
+            .into());
+        }
+    }
+    Ok(())
 }
 
 /// Sort the tables of one level into commands and nested groups.
 ///
 /// Each table name is one word of the command, typed in lowercase:
-/// `[AWS.console]` is `aws console` under the heading `AWS`. A table that
-/// holds other tables is a group. The fields beside those tables, or at the
+/// `[build.pdf]` is `build pdf` under the heading `Build`, and
+/// `[AWS.console]` is `aws console` under `AWS`. A table that holds other
+/// tables is a group, and its `label` replaces its name in the heading. The fields beside those tables, or at the
 /// top of the menu, describe the command that the group or the menu runs
 /// under its own name. Every other table is a command, so a missing or
 /// misspelled field is reported for it. Reserving the heading first keeps a
@@ -73,7 +147,7 @@ fn collect_group(menu: &mut Menu, heading: &str, path: &str, table: toml::Table)
     if !fields.is_empty() {
         menu[heading].insert(path.to_owned(), command(path, fields)?);
     }
-    for (name, child) in groups {
+    for (name, mut child) in groups {
         if name.is_empty() {
             return Err(
                 "A table needs a name. Put the fields of the menu's own command at the top \
@@ -84,13 +158,16 @@ fn collect_group(menu: &mut Menu, heading: &str, path: &str, table: toml::Table)
         if name.contains(char::is_whitespace) {
             let words: Vec<_> = name.split_whitespace().collect();
             return Err(format!(
-                "{name:?} holds a space. Give each word its own table, as in [{}].",
+                "{name:?} holds a space. Give each word its own table, as in [{}]. For a \
+                 heading with spaces, name the group with one word and set its label.",
                 words.join(".")
             )
             .into());
         }
         let words = format!("{path} {}", name.to_lowercase());
         if child.values().any(toml::Value::is_table) {
+            // The label replaces the name in the heading, not in the command.
+            let name = take_label(&mut child)?.unwrap_or_else(|| title(&name));
             let nested = if heading.is_empty() {
                 name
             } else {
@@ -189,8 +266,7 @@ impl Entry {
     ///
     /// Slots beginning with `<` are required. Each flag adds one optional slot
     /// and an ellipsis removes the upper bound. The target recipe validates
-    /// the actual values. A word that starts with `-` is never surplus. It
-    /// cannot start another recipe, so it always reaches this one.
+    /// the actual values. A word that starts with `-` counts like any other.
     fn argument_error(&self, args: &[String]) -> Option<String> {
         let slots = self.args.split_whitespace();
         let mut required = slots.clone().filter(|s| s.starts_with('<'));
@@ -200,9 +276,7 @@ impl Entry {
         if self.args.contains("...") {
             return None;
         }
-        args.iter()
-            .filter(|arg| !arg.starts_with('-'))
-            .nth(slots.count() + self.flags.len())
+        args.get(slots.count() + self.flags.len())
             .map(|extra| format!("Unexpected argument {extra:?}."))
     }
 }
@@ -279,24 +353,26 @@ fn match_command<'a>(menu: &'a Menu, args: &'a [String]) -> Result<Option<Select
 
 /// Run the best match or show the most specific usage available.
 ///
-/// The menu's own command receives every word that starts no other command.
-/// Only the configured recipe undergoes shell-style splitting. User arguments
+/// The menu's own command runs when no other command starts the words. A
+/// command with commands below it takes only its flags, every other command
+/// the arguments it declares. Only the configured recipe undergoes shell-style splitting. User arguments
 /// retain their original boundaries.
 fn dispatch(name: &str, mut menu: Menu, args: &[String]) -> Result<ExitCode> {
+    // A group lists its commands, as the menu does for its own name, unless
+    // it runs a command itself.
+    let runs = |(command, _): (&String, _)| command.split_whitespace().eq(args.iter());
+    if !menu.values().flatten().any(runs) && filter_branch(&mut menu, args) {
+        render::help(&help_name(name, &menu), &menu, None, &args.join(" "));
+        return Ok(ExitCode::SUCCESS);
+    }
     let fallback = root(&menu).map(|entry| Selection {
         name: "",
         entry,
         rest: args,
     });
     let Some(selected) = match_command(&menu, args)?.or(fallback) else {
-        let name = help_name(name, &menu);
-        let topic = args.join(" ");
-        if filter_branch(&mut menu, args) {
-            render::help(&name, &menu, Some("Missing subcommand."), &topic);
-        } else {
-            let error = format!("Unknown command \"{topic}\".");
-            render::help(&name, &menu, Some(&error), "");
-        }
+        let error = format!("Unknown command \"{}\".", args.join(" "));
+        render::help(&help_name(name, &menu), &menu, Some(&error), "");
         return Ok(ExitCode::from(2));
     };
     // A leading `--` marks the rest as recipe arguments, whatever they spell.
@@ -304,14 +380,25 @@ fn dispatch(name: &str, mut menu: Menu, args: &[String]) -> Result<ExitCode> {
         [first, rest @ ..] if first == "--" => rest,
         rest => rest,
     };
+    // After a command with commands below it, a word is one of its flags or
+    // a mistyped command, so list the alternatives.
+    let parent = menu
+        .values()
+        .flatten()
+        .any(|(other, _)| below(selected.name, other));
+    if parent
+        && let Some(word) = rest
+            .iter()
+            .find(|word| !selected.entry.flags.contains(word))
+    {
+        let topic = format!("{} {word}", selected.name);
+        let error = format!("Unknown command {:?}.", topic.trim_start());
+        render::help(&help_name(name, &menu), &menu, Some(&error), "");
+        return Ok(ExitCode::from(2));
+    }
     if let Some(error) = selected.entry.argument_error(rest) {
         let name = help_name(name, &menu);
-        // A stray word may be a mistyped subcommand, so list the alternatives.
-        if selected.name.is_empty() && menu.values().flatten().count() > 1 {
-            render::help(&name, &menu, Some(&error), "");
-        } else {
-            render::command_help(&name, selected.name, selected.entry, Some(&error));
-        }
+        render::command_help(&name, selected.name, selected.entry, Some(&error));
         return Ok(ExitCode::from(2));
     }
     let target = shlex::split(&selected.entry.recipe).ok_or("Invalid recipe quoting")?;

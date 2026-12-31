@@ -5,7 +5,7 @@
 cloud *args:
     [deploy]
     recipe = "_echo deploy"
-    args = "[filters...]"
+    flags = ["--plan"]
     help = "Deploy all regions."
 
     [deploy.region.eu]

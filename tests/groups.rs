@@ -33,7 +33,7 @@ ops *args:
     recipe = "_ops templates"
     help = "Compile the CloudFormation templates."
 
-    [AWS.Data.sync]
+    [AWS.data.sync]
     recipe = "_ops sync"
     args = "[app]"
     help = "Copy the data from another app."
@@ -320,6 +320,68 @@ fn groups_and_labels_set_the_headings() {
     assert_eq!(just(&dir, &["lint"]), "lint\n");
 }
 
+/// A group's label is its heading. Its name stays the word that is typed.
+#[test]
+fn a_label_names_a_group_without_changing_its_command() {
+    let dir = tempdir().unwrap();
+    let source = r#"[positional-arguments]
+[script("just-more")]
+ops *args:
+    [aws]
+    label = "AWS & Azure"
+    recipe = "_run cloud"
+    help = "Show both clouds."
+
+    [aws.data]
+    label = "Data stores"
+
+    [aws.data.sync]
+    recipe = "_run sync"
+    help = "Copy the data."
+
+    [plain.status]
+    recipe = "_run status"
+    help = "Show the status."
+
+    [iOS.build]
+    recipe = "_run ios"
+    help = "Build the app."
+
+[positional-arguments]
+_run *args:
+    @echo "ran $*"
+"#;
+    fs::write(dir.path().join("Justfile"), source).unwrap();
+    let menu = just(&dir, &["ops"]);
+    assert!(menu.contains("\nAWS & Azure ─"), "{menu}");
+    assert!(menu.contains("\nAWS & Azure › Data stores ─"), "{menu}");
+    // A lowercase name gets a capital letter, and one with a capital keeps it.
+    assert!(menu.contains("\nPlain ─"), "{menu}");
+    assert!(menu.contains("\niOS ─"), "{menu}");
+    assert_eq!(just(&dir, &["ops", "ios", "build"]), "ran ios\n");
+    assert!(menu.contains("  just ops aws data sync "), "{menu}");
+    assert_eq!(just(&dir, &["ops", "aws"]), "ran cloud\n");
+    assert_eq!(just(&dir, &["ops", "aws", "data", "sync"]), "ran sync\n");
+    let data = just(&dir, &["ops", "aws", "data"]);
+    assert!(data.starts_with("just ops aws data <command> [arguments]\n"));
+    // The label has to be a string, and a name with a space points to it.
+    for (table, message) in [
+        ("[aws]\n    label = 1", "Expected a string for label"),
+        (
+            "[\"AWS & Azure\"]\n    label = \"x\"",
+            "name the group with one word and set its label",
+        ),
+    ] {
+        let broken = source.replacen("[aws]\n    label = \"AWS & Azure\"", table, 1);
+        assert_ne!(broken, source);
+        fs::write(dir.path().join("Justfile"), broken).unwrap();
+        let out = just_at(dir.path()).args(["ops"]).output().unwrap();
+        assert!(!out.status.success());
+        let error = String::from_utf8(out.stderr).unwrap();
+        assert!(error.contains(message), "{error}");
+    }
+}
+
 #[test]
 fn recipes_keep_the_order_of_the_justfile() {
     let dir = tempdir().unwrap();
@@ -329,4 +391,17 @@ fn recipes_keep_the_order_of_the_justfile() {
         overview.find("just zeta").unwrap() < overview.find("just alpha").unwrap(),
         "{overview}"
     );
+}
+
+#[test]
+fn a_group_alone_lists_its_commands_and_succeeds() {
+    let dir = project();
+    let aws = just(&dir, &["ops", "aws"]);
+    assert!(aws.contains("just ops aws templates"), "{aws}");
+    assert!(aws.contains("just ops aws data sync [app]"), "{aws}");
+    assert!(!aws.contains("status"), "{aws}");
+    assert!(!aws.contains("Missing subcommand"), "{aws}");
+    let data = just(&dir, &["ops", "aws", "data"]);
+    assert!(data.contains("just ops aws data sync [app]"), "{data}");
+    assert!(!data.contains("templates"), "{data}");
 }
