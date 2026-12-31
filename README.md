@@ -22,6 +22,11 @@ If you use [uv](https://docs.astral.sh/uv/), run `uv tool install just-more`
 instead. The package includes prebuilt binaries for both ARM64 and x86-64
 on macOS and Linux (manylinux). You don't need Rust on these platforms.
 
+You can also skip the installation and let `uvx` fetch `just-more` on demand.
+Write `[script("uvx", "just-more")]` wherever this guide shows
+`[script("just-more")]`, or `[script("uvx", "just-more@0.4.0")]` to pin a
+version. Each call then takes about 10 ms longer, since `uvx` starts first.
+
 See the [changelog](https://github.com/bartTC/just-more/blob/main/CHANGELOG.md)
 for release notes.
 

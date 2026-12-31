@@ -39,16 +39,33 @@ struct Recipe {
     doc: Option<String>,
 }
 
+/// Tell `just-more` from tools whose names only start the same way.
+///
+/// Anything after the name has to begin a version, so `just-more-notes` is
+/// a different program.
+fn names_just_more(word: &str) -> bool {
+    Path::new(word)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .and_then(|name| name.strip_prefix("just-more"))
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with(['@', '=', '<', '>', '~', '!']))
+}
+
 impl Recipe {
     /// Identify menus by the script interpreter declared on the recipe.
     ///
     /// Matching the final path component also recognizes installations where
-    /// the Justfile names the executable by its absolute path.
+    /// the Justfile names the executable by its absolute path. A launcher
+    /// such as `uvx` names it in an argument instead, with an optional
+    /// version as in `just-more@0.4.0` or `just-more==0.4.0`.
     fn is_menu(&self) -> bool {
         self.attributes.iter().any(|a| {
-            a["script"]["command"]
-                .as_str()
-                .is_some_and(|s| Path::new(s).ends_with("just-more"))
+            let script = &a["script"];
+            let arguments = script["arguments"].as_array().into_iter().flatten();
+            std::iter::once(&script["command"])
+                .chain(arguments)
+                .filter_map(Value::as_str)
+                .any(names_just_more)
         })
     }
 

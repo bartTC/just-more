@@ -7,6 +7,13 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Menus work without installing `just-more`. A launcher in the script
+  attribute, such as `[script("uvx", "just-more")]` or
+  `[script("uvx", "just-more@0.4.0")]`, is now recognized as a menu in the
+  listings, the tree and shell completions.
+
 ## [0.4.0] - 2026-12-30
 
 ### Added
