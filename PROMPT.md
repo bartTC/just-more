@@ -39,10 +39,24 @@ approved, implement the agreed changes and verify them.
 
 ## 2. Propose a command layout and stop
 
+- Decide how the menus call just-more, and say which you recommend and why.
+  The choice is about what the project depends on, not about speed:
+  - If the project already uses uv, for example with a `uv.lock`, `uv run`
+    in its recipes or uv in its setup instructions, recommend
+    `[script("uvx", "just-more@<version>")]` with the current version. Nobody
+    installs anything, and the Justfile pins the version, so everyone runs
+    the same one and the project decides when to move to a release that
+    changes its menus.
+  - Otherwise recommend plain `[script("just-more")]` with an installation.
+    `uvx` would only trade one dependency for another there.
+  Name the other option in one sentence and ask for my choice with the
+  approval. The examples in this prompt show the plain form. Write the form I
+  chose wherever they show `[script("just-more")]`, on the `default` recipe
+  as well.
 - Work out the exact installation commands for missing or incompatible tools.
   If nothing needs installing, one line saying so is enough. Follow project
-  conventions. For just-more, prefer
-  `uv tool install just-more` if uv is already used, or `pip install just-more` in
+  conventions. Where just-more has to be installed, prefer
+  `uv tool install just-more` if uv is available, or `pip install just-more` in
   a suitable environment. Avoid unrelated upgrades and shell configuration
   changes.
 - Show the proposal in your reply in this conversation, where I read it and

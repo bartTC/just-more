@@ -25,7 +25,9 @@ on macOS and Linux (manylinux). You don't need Rust on these platforms.
 You can also skip the installation and let `uvx` fetch `just-more` on demand.
 Write `[script("uvx", "just-more")]` wherever this guide shows
 `[script("just-more")]`, or `[script("uvx", "just-more@0.7.0")]` to pin a
-version. Each call then takes about 10 ms longer, since `uvx` starts first.
+version. In a project that uses uv anyway, this is the better choice: nobody
+installs anything, and the pinned version is the same for everyone. `uvx`
+starts first on each call, which is not noticeable.
 
 See the [changelog](https://github.com/bartTC/just-more/blob/main/CHANGELOG.md)
 for release notes.
