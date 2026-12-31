@@ -12,7 +12,7 @@ and enter the proposed tag. The input is a label for validation. It does not
 create a tag or change which commit is built.
 
 ```sh
-gh workflow run release.yml --ref main -f tag=v0.4
+gh workflow run release.yml --ref main -f tag=v0.5
 ```
 
 Manual runs skip both PyPI publication and GitHub release creation. They
@@ -20,7 +20,7 @@ run CI and build, install and check four native wheels for macOS and Linux
 on ARM64 and x86-64. The artifacts remain available for seven days.
 
 To check them locally with Python 3.11+, place only the four wheels in
-`dist/`. Run `python3 .github/check_release.py v0.4 dist --notes /tmp/notes.md`
+`dist/`. Run `python3 .github/check_release.py v0.5 dist --notes /tmp/notes.md`
 to verify the files and preview the GitHub release text.
 
 ## Before the first public release
@@ -44,7 +44,7 @@ the wheels and their metadata public even when the repository is private.
 
 Update the Cargo version and lockfile. In `CHANGELOG.md`, move the changes
 from `## [Unreleased]` into a dated [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
-entry such as `## [0.4.0] - 2026-12-30`. Use the exact Cargo version without
+entry such as `## [0.5.0] - 2026-12-31`. Use the exact Cargo version without
 the tag prefix. Keep the change categories and update the comparison links
 at the bottom. The workflow requires exactly one nonempty entry for the
 version. Rehearsing the commit on main before tagging it is optional.
