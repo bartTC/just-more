@@ -98,12 +98,8 @@ fn overview_aligns_command_counts_only_for_menus() {
     assert!(
         overview.contains("  just completions <fish|zsh>   Print or install shell completions.")
     );
-    for args in [
-        &[][..],
-        &["help"],
-        &["docs"],
-        &["default", "help", "Release"],
-    ] {
+    assert_eq!(just(&[]), overview);
+    for args in [&["help"][..], &["docs"], &["default", "help", "Release"]] {
         assert!(!just(args).contains("4 commands"));
     }
 }
@@ -233,9 +229,9 @@ fn shell_snapshots_only_expose_public_names() {
 
 #[test]
 fn expanded_lists_full_commands_and_only_short_descriptions() {
-    let expanded = just(&[]);
+    let expanded = just(&["help"]);
     assert_eq!(expanded, just(&["default", "--expanded"]));
-    assert_eq!(expanded, just(&["default", "-h"]));
+    assert_eq!(just(&[]), just(&["default", "-h"]));
     assert!(expanded.starts_with("just <command> [arguments]\n\n  just build "));
     for text in [
         "Docs ─",
@@ -270,7 +266,7 @@ fn script_options_change_the_default_and_allow_per_call_overrides() {
     let dir = tempfile::tempdir().unwrap();
     for mode in ["--overview", "--tree", "--expanded"] {
         let config = include_str!("../example/Justfile").replacen(
-            r#"[script("just-more")]"#,
+            r#"[script("just-more", "--overview")]"#,
             &format!(r#"[script("just-more", "{mode}")]"#),
             1,
         );

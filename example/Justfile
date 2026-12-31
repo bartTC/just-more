@@ -4,8 +4,8 @@
 # Every recipe only prints what it would do.
 #
 #
-# Compact overview: `just default --overview`
-# -------------------------------------------
+# `just` (short for `just default --overview`)
+# --------------------------------------------
 #
 # just <command> [arguments]
 #
@@ -24,8 +24,8 @@
 #   just completions <fish|zsh>   Print or install shell completions.
 #
 #
-# Expanded listing: `just`
-# ------------------------
+# `just help` (short for `just default --expanded`)
+# -------------------------------------------------
 #
 # just <command> [arguments]
 #
@@ -67,7 +67,7 @@
 [default]
 [private]
 [positional-arguments]
-[script("just-more")]
+[script("just-more", "--overview")]
 default *args:
     [Release.docs]
     recipe = "docs"

@@ -107,13 +107,13 @@ def render(name, caption, *blocks):
 
 render(
     "just-more-overview",
-    'The display mode "overview" sums up each menu in one line',
-    run("just default --overview", "just"),
+    "just shows a compact overview with one line for each menu",
+    run("just"),
 )
 render(
     "just-more",
-    'The display mode "expanded" lists every command of every menu',
-    run("just default --expanded", "just"),
+    "just help lists every command with its arguments and description",
+    run("just help"),
 )
 render(
     "just-more-menu",

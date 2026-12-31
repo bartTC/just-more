@@ -5,7 +5,7 @@ with grouped help and tab completion for Fish and Zsh.
 
 ![just with the compact overview](https://raw.githubusercontent.com/bartTC/just-more/main/.github/just-more-overview.png)
 
-![just with the expanded listing](https://raw.githubusercontent.com/bartTC/just-more/main/.github/just-more.png)
+![just help with the expanded listing](https://raw.githubusercontent.com/bartTC/just-more/main/.github/just-more.png)
 
 ## Installation
 
@@ -197,14 +197,15 @@ _deploy action:
 If your project already defines `default`, `help` or `completions`, keep them
 and use the [standalone commands](#configure-what-bare-just-shows) instead.
 
-To get the expanded listing in the screenshot, put this block at the top of a
+To get both listings in the screenshots, the compact overview from `just` and
+the expanded listing from `just help`, put this block at the top of a
 Justfile that has no `default`, `help` or `completions` recipes yet.
 
 ```just
 [default]
 [private]
 [positional-arguments]
-[script("just-more")]
+[script("just-more", "--overview")]
 default *args:
     [Release.docs]
     recipe = "docs"
@@ -226,10 +227,10 @@ completions *args:
     @just default --completions "$@"
 ```
 
-Run `just` or `just help` to list every public command with its arguments and
-a short description. `just help` keeps showing that listing when you later
-[choose a shorter one for bare `just`](#configure-what-bare-just-shows). Run
-`just default --tree` for the tree shown above. The heading
+Run `just` for a compact overview with one line for each menu. Run
+`just help` to list every public command with its arguments and a short
+description. Run `just default --tree` for the tree shown above. You can
+[choose another listing for bare `just`](#configure-what-bare-just-shows). The heading
 `Release` is the example's own choice. `[Release.docs]`, `[Release.deploy]`
 and `[Release.ops]` place the menus under it and set their position and summary in the compact
 overview. A menu you don't list there still appears, under the default heading
@@ -305,7 +306,8 @@ both count. Group headings are excluded.
 
 The default is `[script("just-more")]`, equivalent to
 `[script("just-more", "--expanded")]`. For a shorter listing, change only
-the script attribute on the default recipe to `[script("just-more", "--overview")]`.
+the script attribute on the default recipe to `[script("just-more", "--overview")]`,
+as the example does.
 Use `[script("just-more", "--tree")]` for the tree.
 
 To override the setting once, run `just default --expanded`,
@@ -487,7 +489,7 @@ Both measurements include looking up the menu’s module path in the Justfile.
 | What the benchmark runs | Median |
 | --- | ---: |
 | `just-more` reading the prepared `docs` menu | 5.0 ms |
-| `just` discovering recipes and showing the expanded listing | 8.8 ms |
+| `just` discovering recipes and showing the compact overview | 8.8 ms |
 | `just docs` | 8.7 ms |
 | `just docs build pdf -h` | 8.7 ms |
 | `just help` showing the expanded listing | 14.5 ms |

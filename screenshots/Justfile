@@ -4,7 +4,7 @@
 [default]
 [private]
 [positional-arguments]
-[script("just-more")]
+[script("just-more", "--overview")]
 default *args:
     [Release.test]
     recipe = "test"
