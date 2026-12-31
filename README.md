@@ -30,6 +30,21 @@ version. Each call then takes about 10 ms longer, since `uvx` starts first.
 See the [changelog](https://github.com/bartTC/just-more/blob/main/CHANGELOG.md)
 for release notes.
 
+### Set up with a coding agent
+
+Alternatively, let a coding agent such as Claude Code or Codex do the
+installation and move your recipes into menus. Open a terminal in your
+project directory, start the agent, and paste the
+[setup prompt](https://github.com/bartTC/just-more/blob/main/PROMPT.md).
+If your agent can fetch web pages, this line is enough:
+
+```text
+Fetch https://raw.githubusercontent.com/bartTC/just-more/main/PROMPT.md and follow it.
+```
+
+The agent checks your tools and suggests how to group your recipes. It waits
+for your approval before installing anything or editing files.
+
 ## Usage
 
 ### What the example contains
