@@ -1,12 +1,13 @@
 """Exercise release validation without uploading artifacts or creating a tag."""
 
 import json
+import re
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-from build_website import build
+from build_website import build, render_changelog
 from check_release import check_wheels, release_notes, release_version
 
 
@@ -30,8 +31,63 @@ class ReleaseTests(unittest.TestCase):
                     self.assertTrue(url.startswith(website["url"]))
                     self.assertTrue((site / url.removeprefix(website["url"])).is_file())
                 self.assertIn("{{suite}}", html)
+                self.assertIn('id="changelog"', html)
+                self.assertNotIn("{{CHANGELOG}}", html)
+                self.assertNotIn("Unreleased", html)
                 prompt = Path(__file__).resolve().parents[1] / "PROMPT.md"
                 self.assertEqual((site / "PROMPT.md").read_bytes(), prompt.read_bytes())
+
+    def test_website_groups_numbered_releases_and_opens_only_the_latest(self):
+        html = render_changelog("""## [Unreleased]
+
+### Added
+
+- Not ready.
+
+## [1.2.3] - 2026-12-31
+
+### Changed
+
+- Run `just help
+  <command>` for details.
+
+### Fixed
+
+- Escape <tags> & quotes.
+
+## [1.2.0] - 2026-12-30
+
+### Added
+
+- First version.
+
+[Unreleased]: https://example.org/compare/v1.2.3...HEAD
+[1.2.0]: https://example.org/releases/tag/v1.2
+""")
+        self.assertNotIn("Not ready", html)
+        self.assertNotIn("example.org", html)
+        self.assertEqual(html.count("<details"), 2)
+        self.assertEqual(html.count("<details open>"), 1)
+        latest, older, _ = html.split("</details>")
+        self.assertIn("<details open>", latest)
+        self.assertIn("v1.2.3", latest)
+        self.assertIn('datetime="2026-12-31"', latest)
+        self.assertIn(">Changed</h3>", latest)
+        self.assertIn("<li>Run <code>just help &lt;command&gt;</code> for details.</li>", latest)
+        self.assertIn(">Fixed</h3>", latest)
+        self.assertIn("Escape &lt;tags&gt; &amp; quotes.", latest)
+        self.assertIn("v1.2.0", older)
+        self.assertIn(">Added</h3>", older)
+        self.assertIn("<li>First version.</li>", older)
+
+    def test_website_orders_categories_and_keeps_custom_ones_at_the_end(self):
+        categories = ["Tools", "Security", "Removed", "Changed", "Docs", "Fixed", "Added", "Deprecated"]
+        notes = "\n".join(f"### {name}\n\n- A change.\n" for name in categories)
+        html = render_changelog(f"## [1.0.0] - 2026-12-31\n{notes}\n### Empty\n")
+        self.assertEqual(
+            re.findall(r'data-kind="([^"]+)"', html),
+            ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security", "Tools", "Docs"],
+        )
 
     def test_tag_matches_the_package_version(self):
         for tag in ("v0.1", "v0.1.0"):

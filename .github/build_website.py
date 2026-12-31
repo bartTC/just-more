@@ -1,12 +1,63 @@
 """Build the static site for a published just-more release."""
 
 import argparse
+import re
 import shutil
+from datetime import date
+from html import escape
 from pathlib import Path
 
-from check_release import tag_version
+from check_release import changelog_entries, tag_version
 
 ROOT = Path(__file__).resolve().parents[1]
+CATEGORY_ORDER = ("Added", "Changed", "Deprecated", "Removed", "Fixed", "Security")
+
+
+def render_notes(notes: str) -> str:
+    """Render the changelog's category headings, wrapped bullets and inline code."""
+    # Custom categories follow the standard ones in their original order.
+    groups: dict[str, list[str]] = {name: [] for name in CATEGORY_ORDER}
+    category = ""
+    for line in notes.splitlines():
+        if line.startswith("### "):
+            category = line[4:].strip()
+        elif line.startswith("- "):
+            groups.setdefault(category, []).append(line[2:])
+        elif line.strip():
+            if not groups.get(category):
+                raise ValueError(f"Expected a changelog bullet, got {line!r}")
+            groups[category][-1] += " " + line.strip()
+
+    html = []
+    for category, items in groups.items():
+        if not items:
+            continue
+        html.append('<div class="changes">')
+        if category:
+            label = escape(category)
+            html.append(f'<h3 data-kind="{label}">{label}</h3>')
+        html.append("<ul>")
+        for item in items:
+            text = re.sub(r"`([^`]+)`", r"<code>\1</code>", escape(item))
+            html.append(f"<li>{text}</li>")
+        html.append("</ul></div>")
+    return "\n".join(html)
+
+
+def render_changelog(changelog: str) -> str:
+    releases = []
+    for version, released, notes in changelog_entries(changelog):
+        day = date.fromisoformat(released)
+        latest = '<span>Latest</span>' if not releases else ""
+        expanded = " open" if not releases else ""
+        releases.append(f"""<details{expanded}>
+          <summary>
+            <strong>v{version}</strong>{latest}
+            <time datetime="{day.isoformat()}">{day:%b} {day.day}, {day.year}</time>
+          </summary>
+          {render_notes(notes)}
+        </details>""")
+    return "\n".join(releases)
 
 
 def build(tag: str, output: Path) -> None:
@@ -14,6 +65,8 @@ def build(tag: str, output: Path) -> None:
     source = ROOT / "website"
     html = (source / "index.html").read_text(encoding="utf-8")
     html = html.replace("{{TAG}}", tag).replace("{{VERSION}}", version)
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    html = html.replace("{{CHANGELOG}}", render_changelog(changelog))
 
     shutil.copytree(
         source, output, dirs_exist_ok=True, ignore=shutil.ignore_patterns("index.html", "PROMPT.md")

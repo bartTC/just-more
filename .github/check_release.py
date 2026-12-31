@@ -3,6 +3,7 @@
 import argparse
 import re
 import tomllib
+from collections.abc import Iterator
 from datetime import date
 from email.parser import BytesParser
 from pathlib import Path
@@ -26,21 +27,29 @@ def release_version(tag: str, version: str) -> str:
     return version
 
 
-def release_notes(changelog: str, version: str) -> str:
-    """Extract one dated Keep a Changelog entry without the comparison links."""
+def changelog_entries(changelog: str) -> Iterator[tuple[str, str, str]]:
+    """Yield version numbers, dates and notes without the comparison links."""
     sections = re.split(r"^##[ \t]+(.+)$", changelog, flags=re.MULTILINE)
-    entries = []
     for heading, body in zip(sections[1::2], sections[2::2]):
         label, _, released = heading.strip().partition(" - ")
-        if label != f"[{version}]":
+        if not re.fullmatch(r"\[\d+\.\d+\.\d+\]", label):
+            continue
+        notes = re.sub(r"^\[(?:Unreleased|\d+\.\d+\.\d+)\]:.*$", "", body, flags=re.MULTILINE)
+        yield label[1:-1], released, notes.strip()
+
+
+def release_notes(changelog: str, version: str) -> str:
+    """Extract one dated Keep a Changelog entry without the comparison links."""
+    entries = []
+    for number, released, notes in changelog_entries(changelog):
+        if number != version:
             continue
         try:
             if date.fromisoformat(released).isoformat() != released:
                 raise ValueError
         except ValueError:
             raise SystemExit(f"Expected '## [{version}] - YYYY-MM-DD' in CHANGELOG.md") from None
-        notes = re.sub(r"^\[(?:Unreleased|\d+\.\d+\.\d+)\]:.*$", "", body, flags=re.MULTILINE)
-        entries.append(notes.strip())
+        entries.append(notes)
     if len(entries) != 1 or not entries[0]:
         raise SystemExit(f"Expected one nonempty '## [{version}] - YYYY-MM-DD' in CHANGELOG.md")
     return entries[0]

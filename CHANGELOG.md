@@ -9,6 +9,14 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [0.6.0] - 2026-12-31
 
+### Added
+
+- `just help <command>` explains a command from the project root, through
+  modules and menus: `just help docs build pdf` shows the same as
+  `just docs help build pdf`. Shell completions offer the same paths.
+- A leading `--` after a command marks the rest as arguments and is not
+  passed on. `just check -- help` hands `help` to a menu's own command.
+
 ### Changed
 
 - Only the word `help` asks a menu for help, and only as the first word:
@@ -25,23 +33,7 @@ and this project uses [Semantic Versioning](https://semver.org/).
   `@just default --expanded` or `@just default --tree` keeps working, but
   takes no command.
 
-### Added
-
-- `just help <command>` explains a command from the project root, through
-  modules and menus: `just help docs build pdf` shows the same as
-  `just docs help build pdf`. Shell completions offer the same paths.
-- A leading `--` after a command marks the rest as arguments and is not
-  passed on. `just check -- help` hands `help` to a menu's own command.
-
 ## [0.5.0] - 2026-12-31
-
-### Changed
-
-- The recommended `help` recipe now runs `@just default --expanded`, so
-  `just help` lists every command with its arguments and description
-  instead of the tree. just-more lists such a recipe under `Tools`. A
-  `help` recipe that runs `@just default --tree` keeps working, and
-  `just default --tree` still shows the tree.
 
 ### Added
 
@@ -54,6 +46,14 @@ and this project uses [Semantic Versioning](https://semver.org/).
   attribute, such as `[script("uvx", "just-more")]` or
   `[script("uvx", "just-more@0.5.0")]`, is now recognized as a menu in the
   listings, the tree and shell completions.
+
+### Changed
+
+- The recommended `help` recipe now runs `@just default --expanded`, so
+  `just help` lists every command with its arguments and description
+  instead of the tree. just-more lists such a recipe under `Tools`. A
+  `help` recipe that runs `@just default --tree` keeps working, and
+  `just default --tree` still shows the tree.
 
 ## [0.4.0] - 2026-12-30
 
