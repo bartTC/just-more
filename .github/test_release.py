@@ -3,6 +3,7 @@
 import json
 import re
 import unittest
+from html import unescape
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
@@ -34,6 +35,13 @@ class ReleaseTests(unittest.TestCase):
                 self.assertIn('id="changelog"', html)
                 self.assertNotIn("{{CHANGELOG}}", html)
                 self.assertNotIn("Unreleased", html)
+                # The dialog holds the Justfile of the screenshots, colored but unchanged.
+                shown = html.split('<code id="justfile">')[1].split("</code>")[0]
+                self.assertIn("<b>test</b> *args:", shown)
+                self.assertIn('<span>[group("Development")]</span>', shown)
+                source = Path(__file__).resolve().parents[1] / "screenshots" / "Justfile"
+                plain = unescape(re.sub(r"</?(?:s|i|b|span)>", "", shown))
+                self.assertEqual(plain, source.read_text(encoding="utf-8").strip())
                 prompt = Path(__file__).resolve().parents[1] / "PROMPT.md"
                 self.assertEqual((site / "PROMPT.md").read_bytes(), prompt.read_bytes())
 

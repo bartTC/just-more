@@ -60,6 +60,21 @@ def render_changelog(changelog: str) -> str:
     return "\n".join(releases)
 
 
+SYNTAX = re.compile(
+    r"(?P<s>^[ \t]*#.*$)"  # comment
+    r'|(?P<i>(?s:""".*?""")|"[^"\n]*")'  # string
+    r"|(?P<span>^\[.*\]$)"  # attribute of a recipe
+    r"|(?P<b>^[a-z_][\w-]*(?=.*:$))",  # name of a recipe
+    re.MULTILINE,
+)
+
+
+def render_justfile(justfile: str) -> str:
+    """Color a Justfile like the snippet in the manual. Its text stays the same."""
+    text = escape(justfile.strip(), quote=False)
+    return SYNTAX.sub(lambda match: f"<{match.lastgroup}>{match[0]}</{match.lastgroup}>", text)
+
+
 def build(tag: str, output: Path) -> None:
     version = tag_version(tag)
     source = ROOT / "website"
@@ -67,6 +82,8 @@ def build(tag: str, output: Path) -> None:
     html = html.replace("{{TAG}}", tag).replace("{{VERSION}}", version)
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     html = html.replace("{{CHANGELOG}}", render_changelog(changelog))
+    justfile = (ROOT / "screenshots" / "Justfile").read_text(encoding="utf-8")
+    html = html.replace("{{JUSTFILE}}", render_justfile(justfile))
 
     shutil.copytree(
         source, output, dirs_exist_ok=True, ignore=shutil.ignore_patterns("index.html", "PROMPT.md")

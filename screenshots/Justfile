@@ -1,6 +1,25 @@
 # The project behind the screenshots on the website. Every recipe only prints
 # what it would do. `just screenshots` in the repository root renders it.
 
+# Ordinary recipes
+# ----------------
+
+# Compile the project.
+build:
+    @echo "Building project"
+
+# Remove build artifacts.
+clean:
+    @echo "Cleaning project"
+
+# Check formatting and style.
+lint:
+    @echo "Linting project"
+
+# Overview, help and completions
+# ------------------------------
+
+# Bare `just` shows the overview. The recipe stays empty.
 [default]
 [private]
 [positional-arguments]
@@ -15,17 +34,8 @@ help *args:
 completions *args:
     @just default --completions "$@"
 
-# Compile the project.
-build:
-    @echo "Building project"
-
-# Remove build artifacts.
-clean:
-    @echo "Cleaning project"
-
-# Check formatting and style.
-lint:
-    @echo "Linting project"
+# Menus
+# -----
 
 # Run the test suites.
 [group("Development")]
@@ -61,6 +71,30 @@ test *args:
     recipe = "_report traces"
     help = "Open the traces of failed tests."
 
+# Ship a release.
+[group("Operations")]
+[positional-arguments]
+[script("just-more")]
+deploy *args:
+    [status]
+    recipe = "_deploy status all"
+    help = "Show which release runs where."
+
+    [staging]
+    recipe = "_deploy release staging"
+    help = "Deploy to staging."
+
+    [Production.prepare]
+    recipe = "_deploy prepare production"
+    help = "Prepare the production release."
+
+    [Production.publish]
+    recipe = "_deploy publish production"
+    help = "Publish the production release."
+
+# Private recipes the menus run
+# -----------------------------
+
 [positional-arguments]
 _pytest *args:
     @echo "Running pytest $*"
@@ -72,27 +106,6 @@ _test suite *args:
 _report kind:
     @echo "Opening {{kind}}"
 
-# Ship a release.
-[group("Operations")]
 [positional-arguments]
-[script("just-more")]
-deploy *args:
-    [status]
-    recipe = "_deploy 'Checking the environments'"
-    help = "Show which release runs where."
-
-    [staging]
-    recipe = "_deploy 'Deploying to staging'"
-    help = "Deploy to staging."
-
-    [Production.prepare]
-    recipe = "_deploy 'Preparing production'"
-    help = "Prepare the production release."
-
-    [Production.publish]
-    recipe = "_deploy 'Publishing to production'"
-    help = "Publish the production release."
-
-[positional-arguments]
-_deploy action:
-    @echo "$1"
+_deploy action environment:
+    @echo "Running deploy $1 for $2"

@@ -220,6 +220,48 @@ h1 {
   align-self: stretch;
 }
 
+/* The button sits in the caption band of the screenshot, which is 104 of
+   the image's 2208 pixels high. */
+.screen {
+  position: relative;
+  container-type: inline-size;
+}
+
+.source {
+  --band: calc(100cqw * 104 / 2208);
+  z-index: 1;
+  position: absolute;
+  top: 0;
+  right: calc(var(--band) * 0.3);
+  height: var(--band);
+  padding: 0 calc(var(--band) * 0.2);
+  font-size: clamp(9px, 1.35cqw, 13px);
+  font-weight: 600;
+  color: #b3b6c9;
+}
+
+.source:before {
+  content: "</> ";
+  color: #62e0b2;
+}
+
+/* A band of 16 pixels on a phone still gets a target a finger can hit. */
+.source:after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  min-height: 32px;
+  height: 100%;
+}
+
+.source:hover {
+  color: white;
+}
+
+.source:focus-visible {
+  outline-offset: -3px;
+}
+
 .shot {
   width: 100%;
   display: block;
@@ -290,6 +332,83 @@ dialog::backdrop {
 .close:hover {
   color: white;
   background: #33384c;
+}
+
+.file {
+  width: min(96vw, 860px);
+  background: #1b1e2b;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.file p {
+  margin: 0;
+  height: 46px;
+  padding: 0 52px 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: #8a90ad;
+  background: #252939;
+  white-space: nowrap;
+}
+
+.file p span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file button {
+  flex-shrink: 0;
+  color: #ffdfaf;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 9px;
+  border: 1px solid #736d68;
+  border-radius: 5px;
+}
+
+.file button:hover {
+  color: #1b1e2b;
+  background: #ffdfaf;
+}
+
+.file pre {
+  margin: 0;
+  padding: 18px 20px 22px;
+  max-height: calc(94dvh - 46px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #d9dbe8;
+}
+
+.file pre span {
+  color: #f08adf;
+}
+
+.file pre b {
+  color: #6be7ed;
+}
+
+.file pre i {
+  color: #ffdc7f;
+  font-style: normal;
+}
+
+.file pre s {
+  color: #8a90ad;
+  text-decoration: none;
+}
+
+dialog:has(.file:not([hidden])) .close {
+  top: 6px;
+  right: 9px;
 }
 
 html:has(dialog[open]) {

@@ -157,6 +157,7 @@
             </button>
           </div>
           <div class="screen">
+            <button class="source" aria-haspopup="dialog">Justfile</button>
             <button id="overview" class="shot" aria-label="Enlarge the overview screenshot">
               <img
                 alt="just lists the recipes build, clean and lint. Under Development, test has 5 commands. Under Operations, deploy has 4. Under Tools are help and completions."
@@ -314,7 +315,7 @@
       <span>MIT License · Tips optional.</span>
     </footer>
     <dialog aria-label="Enlarged screenshot">
-      <button class="close" aria-label="Close screenshot">
+      <button class="close" aria-label="Close">
         <svg
           aria-hidden="true"
           width="20"
@@ -330,6 +331,13 @@
         </svg>
       </button>
       <div class="detail" tabindex="0" role="region" aria-label="Screenshot"></div>
+      <div class="file" hidden>
+        <p>
+          <span>The Justfile behind the screenshots</span>
+          <button data-copy="justfile" aria-label="Copy Justfile">Copy</button>
+        </p>
+        <pre tabindex="0"><code id="justfile">{{JUSTFILE}}</code></pre>
+      </div>
     </dialog>
   </body>
 </html>

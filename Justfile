@@ -28,7 +28,7 @@ website port="8000":
     LiveReloadHandler.DEFAULT_RELOAD_TIME = 0
     server = Server()
     server.setHeader("Cache-Control", "no-store")
-    for path in ("PROMPT.md", "CHANGELOG.md", "website", ".github/build_website.py", ".github/check_release.py"):
+    for path in ("PROMPT.md", "CHANGELOG.md", "website", "screenshots/Justfile", ".github/build_website.py", ".github/check_release.py"):
         server.watch(path, build_site)
     server.serve(root="target/website", port=int(sys.argv[1]), open_url_delay=0.3)
 
