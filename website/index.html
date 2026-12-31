@@ -265,26 +265,26 @@
             <p>Here’s what a menu looks like in a <code>Justfile</code>.</p>
             <div class="snippet">
               <button data-copy="example" aria-label="Copy Justfile">Copy</button>
-              <pre><code id="example"><span>[positional-arguments]</span>
+              <pre><code id="example"><span>[group("Development")]</span>
+<span>[positional-arguments]</span>
 <span>[script("just-more")]</span>
 <b>test</b> *args:
-    [Suites.unit]
+    [unit]
     recipe = <i>"_test unit"</i>
     help = <i>"Run the unit tests."</i>
 
-    [Suites.integration]
+    [integration]
     recipe = <i>"_test integration"</i>
     help = <i>"Run integration tests."</i>
 
 <b>_test</b> suite:
     @echo <i>"Running the {{suite}} tests"</i></code></pre>
             </div>
-            <a
-              class="text-link"
-              href="https://github.com/bartTC/just-more/blob/main/README.md#usage"
-            >
-              Read the full guide in the README ↗
-            </a>
+            <p class="more">
+              <a class="text-link" href="https://github.com/bartTC/just-more/blob/main/README.md#usage">README ↗</a>
+              <a class="text-link" href="https://github.com/bartTC/just-more/blob/main/CONFIGURATION.md">Configuration ↗</a>
+              <a class="text-link" href="https://github.com/bartTC/just-more/blob/main/example/Justfile">Example Justfile ↗</a>
+            </p>
           </section>
           <section class="agent">
             <h3>Setup using a coding agent</h3>

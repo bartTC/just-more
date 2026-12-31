@@ -747,6 +747,12 @@ a[href="#changelog"] {
   cursor: default;
 }
 
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+}
+
 .agent .text-link {
   display: block;
   text-align: center;
@@ -850,10 +856,6 @@ a[href="#changelog"] {
 
   .install-command {
     margin-bottom: 7px;
-  }
-
-  .manual > a {
-    align-self: flex-start;
   }
 }
 
