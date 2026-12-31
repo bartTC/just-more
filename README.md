@@ -36,7 +36,8 @@ for release notes.
 
 Save the [example Justfile](https://raw.githubusercontent.com/bartTC/just-more/main/example/Justfile) as `Justfile` in an empty
 directory and run `just help` there. The ordinary recipes appear first.
-Under **Menus**, `docs` and `deploy` each have their own subcommands.
+Under **Release**, a heading the example chose itself, `docs` and `deploy`
+each have their own subcommands.
 The example only prints what it would do.
 
 ```text
@@ -45,7 +46,7 @@ just
 ├── just clean  Remove build artifacts.
 ├── just links  Check the project links.
 ├── just test  Run the tests.
-└── Menus
+└── Release
     ├── just docs
     │   ├── Build
     │   │   ├── build html
@@ -199,9 +200,13 @@ Justfile that has no `default`, `help` or `completions` recipes yet.
 [positional-arguments]
 [script("just-more")]
 default *args:
-    [Menus.docs]
+    [Release.docs]
     recipe = "docs"
     help = "Build and check the manual."
+
+    [Release.deploy]
+    recipe = "deploy"
+    help = "Preview a deployment."
 
 help:
     @just default --tree
@@ -212,9 +217,11 @@ completions *args:
 ```
 
 Run `just` to list every public command with its arguments and a short
-description. Run `just help` for the tree shown above. The example uses
-`[Menus.docs]` to set the position and summary of `docs` in the compact
-overview. It discovers `deploy` automatically.
+description. Run `just help` for the tree shown above. The heading
+`Release` is the example's own choice. `[Release.docs]` and `[Release.deploy]`
+place both menus under it and set their position and summary in the compact
+overview. A menu you don't list there still appears, under the default heading
+`Menus`.
 
 All three views and shell completions read `just --dump --dump-format json`.
 For native modules, `just --summary` identifies public paths. Keep menu

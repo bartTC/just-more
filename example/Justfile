@@ -3,9 +3,13 @@
 [positional-arguments]
 [script("just-more")]
 default *args:
-    [Menus.docs]
+    [Release.docs]
     recipe = "docs"
     help = "Build and check the manual."
+
+    [Release.deploy]
+    recipe = "deploy"
+    help = "Preview a deployment."
 
 help:
     @just default --tree

@@ -40,7 +40,7 @@ fn plain_recipes_and_nested_menus_share_the_example() {
     assert!(tree.starts_with("just\n├── just build "));
     for output in [&overview, &tree] {
         assert!(!output.contains("Recipes"));
-        assert!(output.find("just test").unwrap() < output.find("Menus").unwrap());
+        assert!(output.find("just test").unwrap() < output.find("Release").unwrap());
         for name in ["build", "clean", "test", "links", "deploy", "docs"] {
             assert_eq!(
                 output.matches(&format!("just {name}")).count(),
@@ -78,7 +78,7 @@ fn overview_aligns_command_counts_only_for_menus() {
     assert!(
         overview.contains("  just completions <fish|zsh>   Print or install shell completions.")
     );
-    for args in [&[][..], &["help"], &["docs"], &["default", "help", "Menus"]] {
+    for args in [&[][..], &["help"], &["docs"], &["default", "help", "Release"]] {
         assert!(!just(args).contains("4 commands"));
     }
 }
@@ -103,7 +103,7 @@ fn overview_tree_and_group_help() {
     let tree = just(&["help"]);
     assert!(tree.contains("build pdf"));
     assert!(!tree.contains("_render"));
-    let menus = just(&["default", "help", "Menus"]);
+    let menus = just(&["default", "help", "Release"]);
     assert!(menus.contains("just deploy"));
     assert!(!menus.contains("just test"));
     let group = just(&["docs", "help", "checks"]);

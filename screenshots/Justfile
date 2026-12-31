@@ -6,9 +6,13 @@
 [positional-arguments]
 [script("just-more")]
 default *args:
-    [Menus.test]
+    [Release.test]
     recipe = "test"
     help = "Run the test suites."
+
+    [Release.deploy]
+    recipe = "deploy"
+    help = "Ship a release."
 
 help:
     @just default --tree
