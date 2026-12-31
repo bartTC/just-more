@@ -55,9 +55,10 @@ bench: build
     jq -r '.results[] | (.median // .summary.time_wall_clock.median) as $seconds |
         "\(($seconds * 10000 | round) / 10) ms\t\(.command)"' ../target/bench/results.json
 
-# Test the CLI against example and nested Justfiles.
-test:
+# Test the CLI against example and nested Justfiles, then exercise the built executable.
+test: build
     cargo test --locked
+    PATH="$PWD/target/release:$PATH" sh .github/exercise.sh
 
 # Require full line and function coverage, including calls made through just.
 coverage:

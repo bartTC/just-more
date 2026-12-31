@@ -44,10 +44,7 @@ jobs:
           python -m pip install --no-index dist/*.whl
           version=$(python -c 'from importlib.metadata import version; print(version("just-more"))')
           test "$(just-more --version)" = "just-more $version"
-          cd example
-          just-more --tree | grep -F 'just links'
-          just docs build -h
-          test "$(just docs build pdf)" = "Rendering pdf"
+          sh .github/exercise.sh
       - name: Save tested wheel
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
