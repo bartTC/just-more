@@ -1,4 +1,5 @@
 /target/
 /dist/
 /.venv/
+/website/PROMPT.md
 .DS_Store

@@ -1,8 +1,18 @@
-const agentPrompt = document.getElementById("agent-prompt");
-if (agentPrompt.textContent.trim()) {
-  document.querySelector('[data-copy="agent-prompt"]').disabled = false;
-  document.getElementById("coming-soon").hidden = true;
+async function loadPrompt() {
+  const button = document.querySelector('[data-copy="agent-prompt"]');
+  try {
+    const response = await fetch("./PROMPT.md");
+    if (!response.ok) throw new Error(response.statusText);
+    const prompt = await response.text();
+    if (!prompt.trim()) throw new Error("Empty prompt");
+    document.getElementById("agent-prompt").textContent = prompt;
+    button.disabled = false;
+  } catch {
+    button.textContent = "Prompt unavailable";
+  }
 }
+
+loadPrompt();
 
 document.querySelectorAll("[data-copy]").forEach((button) => {
   const source = document.getElementById(button.dataset.copy);
@@ -11,7 +21,7 @@ document.querySelectorAll("[data-copy]").forEach((button) => {
   button.addEventListener("click", async () => {
     clearTimeout(reset);
     try {
-      await navigator.clipboard.writeText(source.textContent.trim());
+      await navigator.clipboard.writeText(source.textContent);
       button.textContent = "Copied!";
     } catch {
       source.hidden = false;

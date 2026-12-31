@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "PROMPT.md"
       - "website/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
@@ -29,6 +30,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Copy the setup prompt into the site
+        run: cp PROMPT.md website/
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: website

@@ -220,6 +220,47 @@ All three views and shell completions read `just --dump --dump-format json`.
 For native modules, `just --summary` identifies public paths. Keep menu
 bodies as literal TOML so they can be read without running the recipes.
 
+### Split a large Justfile by menu
+
+When you find yourself scrolling past unrelated recipes to edit a menu,
+give each menu its own file. Just's `import` lets you move recipes without
+changing how you call them. You can start with one menu and leave the
+rest in the root Justfile.
+
+Try splitting the [example Justfile](https://raw.githubusercontent.com/bartTC/just-more/main/example/Justfile)
+into three files.
+
+```text
+Justfile
+Just/
+├── Justfile.docs
+└── Justfile.deploy
+```
+
+1. Move the [docs menu](#add-a-menu) and its helpers `_render`, `_check`
+   and `_links` into `Just/Justfile.docs`. Include the comment and attributes
+   above `docs *args:`.
+2. Move the [deploy menu](#extend-one-branch) and `_deploy` into
+   `Just/Justfile.deploy` the same way.
+3. Keep the default recipe, `help`, `completions` and the ordinary recipes
+   in the root Justfile. Add these lines at the end.
+
+```justfile
+import 'Just/Justfile.docs'
+import 'Just/Justfile.deploy'
+```
+
+Imported files share the root Justfile's namespace. Keep shared variables
+and helpers in the root file. If two menus each need their own build
+recipe, use distinct names like `_docs_build` and `_website_build` and
+point each menu's `recipe` field at the right one.
+
+Run `just help` to check that both menus still appear in the tree. Try
+`just docs build pdf` and `just deploy production -h` from the project root.
+The directory and file names add no words to either command. Use a
+[native module](#menus-in-native-modules) when you want an extra command
+prefix.
+
 ### Menus in native modules
 
 For a menu in a Just module, help includes the module path. For example,
