@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-31
+
 ### Added
 
 - `CONFIGURATION.md` shows every setting step by step, each with its
@@ -157,7 +159,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - Prebuilt packages for macOS and Linux on x86-64 and ARM64, installable
   with `pip` or `uv`. Requires Just 1.60.0 or later.
 
-[Unreleased]: https://github.com/bartTC/just-more/compare/v0.6...HEAD
+[Unreleased]: https://github.com/bartTC/just-more/compare/v0.7...HEAD
+[0.7.0]: https://github.com/bartTC/just-more/compare/v0.6...v0.7
 [0.6.0]: https://github.com/bartTC/just-more/compare/v0.5...v0.6
 [0.5.0]: https://github.com/bartTC/just-more/compare/v0.4...v0.5
 [0.4.0]: https://github.com/bartTC/just-more/compare/v0.3...v0.4
