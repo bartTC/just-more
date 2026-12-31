@@ -30,13 +30,24 @@
 <path d="M377 207q10-8 24-4l1 10q14 6 6 21-1 13-21 14-14-4-12-18-15 1-8-11l10-6Z"/>
 <path fill="none" d="M377 211q12-4 25-1m-27 21 4-8m5 14 2-11m7 11 1-9" stroke-width="3"/>
 </g>
-<g>
-<path d="M72 176q1 23 25 24l16 5 9-16-21-9 7-9-56-1q2 11 20 6Z"/>
-<path d="M108 204l9-21 9 3-10 23Z"/>
-<path d="M29 161a55 55 0 0 1 110 0Z"/><circle cx="84" cy="99" r="6"/>
-<path d="M12 161h145l-12 12H26Z"/>
-<path d="M43 149q3-16 19-25m6-4 4-1" fill="none"/>
+<g transform="rotate(-9 83 126)">
+<path d="M21 77q32-4 62 12 30-16 62-12v98q-30-4-62 11-32-15-62-11Z" fill="currentColor"/>
+<path d="M25 69q32-2 58 13 26-15 58-13v98q-29-2-58 13-29-15-58-13Z"/>
+<path d="M83 82v98"/>
+<g transform="translate(34 84) skewY(10)" fill="none" stroke-width="3">
+<path d="M0 11V0l4 6 4-6v11m11-11h-6v11h6m-6-6h5m6 6V0l7 11V0m5 0v7a4 4 0 0 0 8 0V0"/>
+<path d="M0 22h42M1 34h25m13 0h3M1 45h20m18 0h3M1 56h27m11 0h3M1 67h17m21 0h3"/>
 </g>
-<path d="M72 76 58 59m28 13 3-21m14 27 11-15M350 112l17-10m-13 22h23M134 242h-28m20 11h-11" fill="none"/>
+<g transform="translate(94 92) skewY(-10)" fill="none" stroke-width="3">
+<path d="M12 0v8q0 5 5 5t5-5V0m-5 0v25M33 25V0q-6 3-6 15h6"/>
+<path d="M0 36h24m12 0h3M0 47h18m18 0h3M0 58h25m11 0h3M0 69h21m15 0h3"/>
+</g>
+</g>
+<g>
+<path d="M113 204q-11-4-25-3-15 0-23-11l-7-10q-3-7 5-7l19 8 9-13q5-6 10-1 4 4 0 13l18 10Z"/>
+<path d="M82 181q5 3 6 8" fill="none" stroke-width="3"/>
+<path d="M108 204l9-21 9 3-10 23Z"/>
+</g>
+<path d="M57 54 43 37m28 13 3-21m14 27 11-15M350 112l17-10m-13 22h23M134 242h-28m20 11h-11" fill="none"/>
 <path d="M331 32q0 22 17 22-17 0-17 22 0-22-17-22 17 0 17-22ZM66 227q0 16 13 16-13 0-13 16 0-16-13-16 13 0 13-16Z" fill="currentColor" stroke-width="2"/>
 </svg>
