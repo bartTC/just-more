@@ -36,32 +36,120 @@ approved, implement the agreed changes and verify them.
 
 ## 2. Propose a command layout and stop
 
-- Show what is installed and the exact installation commands you recommend for
-  missing or incompatible tools. Follow project conventions. For just-more, prefer
+- Work out the exact installation commands for missing or incompatible tools.
+  If nothing needs installing, one line saying so is enough. Follow project
+  conventions. For just-more, prefer
   `uv tool install just-more` if uv is already used, or `pip install just-more` in
   a suitable environment. Avoid unrelated upgrades and shell configuration
   changes.
-- Show a compact tree of the proposed commands as I would type them. Include a
-  short old-to-new mapping for changed commands, what bare `just` will do, and a
-  list of files to create or change. Explain any compatibility risks and how you
-  will handle them, including how other developers and CI will get just-more.
+- Show the proposal in your reply in this conversation, where I read it and
+  answer. Don't move it into a plan file, a sidebar or another document. It is
+  a question to me and not a work plan.
+- Keep the proposal short. I want to compare before and after at a glance, so
+  put the command layout first and use code blocks and tables for it. Don't
+  describe the layout in running text or in one long list. Give each part its
+  own heading with a horizontal rule above it, so the parts are easy to tell
+  apart. Show these parts in this order:
+  1. **Before.** The public commands as `just --list` shows them today, with
+     their groups and descriptions. Shorten a long listing, but keep it
+     recognizable.
+  2. **After.** Every public command after the change, as `just help` will
+     print it. Each line has the full command as I would type it, its arguments
+     and its short help. Copy the layout of this sample exactly and replace only
+     the commands: the first line, the indentation, the blank lines, the menu
+     headings with their rule and the aligned help column.
+
+     ```text
+     just <command> [arguments]
+
+       just build                         Compile the project.
+       just test                          Run the tests.
+
+     Docs ───────────────────────────────────────────────────────────────────────────
+
+       Build
+         just docs build html             Build the HTML manual.
+         just docs build pdf              Build the PDF manual.
+
+       Checks
+         just docs check <chapter>        Check a chapter by name.
+         just docs check links            Check all links in the manual.
+
+     Ops ────────────────────────────────────────────────────────────────────────────
+       just ops status                    Show the state of all apps.
+
+       AWS
+         just ops templates               Compile the CloudFormation templates.
+
+       AWS › Data
+         just ops sync [source] [dest]    Copy the data between apps.
+
+     Tools ──────────────────────────────────────────────────────────────────────────
+       just help                          List every command with its description.
+     ```
+
+     The top-level commands come first, then one section per menu, then `Tools`
+     with `just help`. A group heading is indented two spaces and its commands
+     four. Ungrouped commands of a menu follow its rule directly, indented two
+     spaces. Mark a new command with a `+` in the first column of its line.
+     Below the listing, say in one line what bare `just` and `just help` will
+     show and how many lines the listing has.
+  3. **Old to new.** A table with one row per renamed or removed command, ordered
+     by menu. Sum up the unchanged commands in one line.
+  4. **Decisions.** A few lines on what I have to decide or do myself: tools to
+     install, breaking changes for callers outside the repository, and risks
+     that change how I'd answer.
+- Leave everything else out of the proposal: inspection findings, the list of
+  files and callers, the wording of detailed help and the verification steps.
+  I'll ask if I want to see them.
 - Group related tasks by application or workflow. Prefer short paths. Keep
   genuinely project-wide commands at the top level. For example, `just test`
   makes sense there if it runs the whole project's tests.
+- Inside a menu, use group headings only where they help. Leave the commands of
+  a small menu ungrouped, as in `[load]`. A heading must say something the
+  menu name doesn't, so no `Dependencies` group in a `deps` menu. Group a
+  larger menu by purpose, as in `[Build.html]` and `[Checks.links]`. Nest
+  groups, as in `[AWS.Data.sync]`, only if one level isn't enough. See the
+  README section
+  [Group commands or leave them ungrouped](https://github.com/bartTC/just-more/blob/main/README.md#group-commands-or-leave-them-ungrouped).
+- Rewrite the help of every command so it reads well in the listing. `help`
+  is ideally a single line of 80 characters at most. It can be longer and
+  can have paragraphs, but put what doesn't fit into `long_help` instead.
+  `long_help` can be as long as it needs, with paragraphs, lists, example
+  output or ASCII diagrams. Use it where one line isn't enough: flags and
+  argument values, defaults, prerequisites, side effects such as overwriting
+  local data, and one or two example calls. Take the content from the recipe
+  body, its comments, the called script's own help and the project
+  documentation. Don't invent behavior. A menu
+  answers `-h` and `--help` itself, so `long_help` is where the flags of a
+  wrapped script have to go. Write these texts during implementation. They
+  need no approval, so don't show them in the proposal.
 - For each recipe moved into a menu, recommend a single public command and a
   private implementation named `_<menu>_<action>`. If `just test` only tests
   MyApp, propose `just myapp test` backed by `_myapp_test` and retire `just test`.
   This avoids accidental calls to the old name and lets other menus define
   their own `test` commands without recipe name collisions.
+- Choose what bare `just` shows by counting the lines of the After listing,
+  from `just <command> [arguments]` to the end of `Tools`, blank lines
+  included. With 30 lines or fewer, bare `just` shows
+  the expanded listing: put `[script("just-more")]` on the default recipe. With
+  more than 30 lines, it shows the compact overview: put
+  `[script("just-more", "--overview")]` there. In both cases add a `help` recipe
+  that runs `@just default --expanded`, so `just help` lists every command. If
+  the project already has a `default` or `help` recipe, keep it unchanged and
+  propose the README's
+  [standalone commands](https://github.com/bartTC/just-more/blob/main/README.md#configure-what-bare-just-shows)
+  instead. List that under Decisions.
 - Decide separately how to organize the files. Keep small projects in one
   Justfile. For many commands across distinct areas, suggest one imported file per
   area, for example `Just/Justfile.mac`, `Just/Justfile.website` and
   `Just/Justfile.release`. Follow the README section
   [Split a large Justfile by menu](https://github.com/bartTC/just-more/blob/main/README.md#split-a-large-justfile-by-menu).
-  Explain why the split helps. There is no fixed recipe count.
-- Flag each removed or repurposed command as a breaking change. List affected
-  callers and how to migrate them, including CI. Mention that external callers
-  may also need updates. Offer compatibility aliases as in the README section
+  Name the files in one line under the layout. There is no fixed recipe count.
+- Each removed or repurposed command is a breaking change and belongs in the
+  old-to-new table. Find the affected callers, including CI, and work out how to
+  migrate them. In the proposal, their number and the callers outside the
+  repository are enough. Offer compatibility aliases as in the README section
   [Keep an old command name](https://github.com/bartTC/just-more/blob/main/README.md#keep-an-old-command-name) if
   needed, but leave them out of the recommended layout by default.
 - For a large migration or breaking changes in a Git repository, briefly
@@ -69,13 +157,13 @@ approved, implement the agreed changes and verify them.
   in isolation. Leave that choice to me and continue in the current checkout
   unless I tell you otherwise.
 - Ask whether I approve the installation, layout and listed breaking changes.
-  **Stop and wait for my answer.** If I request revisions, show the revised plan
+  **Stop and wait for my answer.** If I request revisions, show the revised proposal
   for approval.
 
-## 3. After approval, implement the plan
+## 3. After approval, implement the approved layout
 
 Install only the agreed tools and verify their versions and availability. If the
-inventory or required changes differ materially from the plan, pause and explain
+inventory or required changes differ materially from the proposal, pause and explain
 the difference before proceeding.
 
 Use literal TOML in a just-more script recipe. This example shows how to move
@@ -96,6 +184,7 @@ _myapp_test:
 ```
 
 - The group heading (`Checks`) is for display. Users type `just myapp test`.
+  Without a group, the table is just `[test]`.
   Keep command paths unique within each menu. For multi-word paths, quote the
   command name as in `[Build."build html"]`.
 - Apply only approved renames. Mark implementation recipes `[private]` and
@@ -108,8 +197,8 @@ _myapp_test:
   forwarding. Add compatibility wrappers only where explicitly agreed.
 - Set `args` for the arguments the user still supplies after any fixed arguments
   in `recipe`. Use `<name>`, `[name]`, `<values...>` or `[values...]` as
-  appropriate. Write concise `help`. Add `long_help` for examples or important
-  caveats. Use `flags` only for valid suggestions.
+  appropriate. Use the approved group headings and short `help`, and write
+  `long_help` where needed. Use `flags` only for valid suggestions.
 - Check command collisions, including longer paths that could consume existing
   argument values and help words such as `help` or `-h`. A variadic menu can also
   consume a following recipe in a chained call. Where supported, an entry like
@@ -121,9 +210,8 @@ _myapp_test:
   a namespace. Preserve existing native modules and optional imports. Don't
   introduce module prefixes just to split files.
 - Keep existing default, help and completions behavior unless a change was
-  approved. For a large project, consider a compact `--overview` for bare `just`
-  and `--expanded` for `just help`. For a small project, `--expanded` may suffice.
-  Follow the README for the default recipe, menu summaries and optional
+  approved. Set the listing for bare `just` and add the `help` recipe exactly as
+  the proposal said. Follow the README for the default recipe, menu summaries and optional
   completions. Never install shell completions globally as part of this setup.
 - Update the agreed documentation and callers. Keep the diff focused.
 
@@ -135,7 +223,11 @@ approved mapping. Check that menu targets exist, fixed arguments and signatures
 agree, and existing callers still pass the expected arguments. Check the dump
 for leftover recipes or aliases under retired names and search the repository
 for stale calls. Confirm private targets stay out of public listings. Inspect
-representative new menu help paths with `-h` after confirming they only show help.
+the new menus and every command that has `long_help` with `-h` after confirming
+they only show help.
+Count the lines of `just-more --expanded`. If the count is now on the other side
+of 30 than in the proposal, tell me and don't change the listing for bare
+`just` yourself.
 Don't assume bare `just`, a menu without arguments or `just help` is harmless.
 Avoid running real project tasks, deployments or destructive commands to test
 routing. Use an isolated harmless fixture if needed.
