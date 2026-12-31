@@ -207,7 +207,8 @@ h1 {
 }
 
 .mode:focus-visible,
-.zoom:focus-visible {
+.zoom:focus-visible,
+.close:focus-visible {
   outline-offset: -4px;
 }
 
@@ -251,7 +252,7 @@ dialog {
 }
 
 .detail {
-  max-height: calc(94dvh - 48px);
+  max-height: 94dvh;
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -268,20 +269,25 @@ dialog::backdrop {
   cursor: zoom-out;
 }
 
+/* The close button sits in the caption band of the screenshot, which is
+   104 of the image's 2208 pixels high. */
 .close {
+  --band: calc(max(min(96vw, 1350px), min(100vw, 850px)) * 104 / 2208);
   z-index: 1;
-  position: relative;
-  width: 42px;
-  height: 42px;
+  position: absolute;
+  top: calc((var(--band) - 34px) / 2);
+  right: calc((var(--band) - 34px) / 2 + 4px);
+  width: 34px;
+  height: 34px;
   display: grid;
   place-items: center;
-  background: #33384c;
+  color: #b3b6c9;
   border-radius: 8px;
-  margin: 0 0 6px auto;
 }
 
 .close:hover {
-  background: #565b75;
+  color: white;
+  background: #33384c;
 }
 
 html:has(dialog[open]) {
@@ -291,6 +297,16 @@ html:has(dialog[open]) {
 @media (max-width: 800px) {
   .detail img {
     width: 890px;
+  }
+
+  /* The screenshot scrolls sideways here. The band's own color keeps its
+     caption clear of the icon. */
+  .close {
+    --band: calc(890px * 104 / 2208);
+    background: #252939;
+    box-shadow:
+      8px 0 0 #252939,
+      -8px 0 8px #252939;
   }
 
   dialog {
