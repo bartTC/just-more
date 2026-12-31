@@ -187,8 +187,8 @@ fn add_catalog(index: &mut Index, parent: &str, catalog: &Catalog, helpers: &[St
 
 /// Index runnable command paths and the topics accepted after each way to ask for help.
 ///
-/// Group headings are valid only in help paths. Help follows commands down
-/// to their leaves without suggesting the arguments used to run them.
+/// Help follows commands down to their leaves without suggesting the
+/// arguments used to run them.
 fn add_menu(index: &mut Index, menu: &str, entries: &Menu, helpers: &[String]) {
     index
         .entry(menu.to_owned())
@@ -197,23 +197,14 @@ fn add_menu(index: &mut Index, menu: &str, entries: &Menu, helpers: &[String]) {
     let help_paths: Vec<_> = std::iter::once(format!("{menu} {HELP}"))
         .chain(helpers.iter().map(|helper| format!("{helper} {menu}")))
         .collect();
-    for (group, commands) in entries {
+    for (name, cmd) in entries.values().flatten() {
+        let prefix = add_command(index, menu, name, cmd);
+        // The menu's own command has no name, so describe its options by the menu.
+        let label = if name.is_empty() { menu } else { name };
+        add_arguments(index, prefix, label, cmd);
         for path in &help_paths {
-            index
-                .entry(path.clone())
-                .or_default()
-                .entry(group.to_lowercase())
-                .or_insert_with(|| format!("Show {group}"));
-        }
-        for (name, cmd) in commands {
-            let prefix = add_command(index, menu, name, cmd);
-            // The menu's own command has no name, so describe its options by the menu.
-            let label = if name.is_empty() { menu } else { name };
-            add_arguments(index, prefix, label, cmd);
-            for path in &help_paths {
-                let leaf = add_command(index, path, name, cmd);
-                index.entry(leaf).or_default();
-            }
+            let leaf = add_command(index, path, name, cmd);
+            index.entry(leaf).or_default();
         }
     }
 }
@@ -228,7 +219,7 @@ pub fn fish_data(recipes: &Recipes) -> Result<()> {
         return Ok(());
     }
     let mut out = String::new();
-    for (prefix, choices) in suggestions(&recipes.catalog(None)?) {
+    for (prefix, choices) in suggestions(&recipes.catalog()?) {
         if choices.is_empty() {
             writeln!(out, "{prefix}\t")?;
         }
@@ -268,7 +259,7 @@ fn zsh_quote(s: &str) -> String {
 /// The template checks the nearest Justfile directory against the directory
 /// captured here. Known endpoints return immediately to suppress unrelated
 /// suggestions. Regenerate the script to pick up menu changes.
-fn snapshot(root: Option<Menu>, fish: bool) -> Result<String> {
+fn snapshot(fish: bool) -> Result<String> {
     let quote = if fish { fish_quote } else { zsh_quote };
     let template = if fish {
         include_str!("snapshot.fish")
@@ -277,7 +268,7 @@ fn snapshot(root: Option<Menu>, fish: bool) -> Result<String> {
     };
     let separator = if fish { "\t" } else { ":" };
     let mut cases = Vec::new();
-    for (prefix, choices) in suggestions(&Recipes::dump()?.catalog(root)?) {
+    for (prefix, choices) in suggestions(&Recipes::dump()?.catalog()?) {
         let key = quote(&prefix);
         let rows = choices
             .iter()
@@ -354,7 +345,7 @@ fn install(remove: bool) -> Result<()> {
 ///
 /// Only explicit Fish install and uninstall requests change files. Invalid
 /// combinations print usage on standard error and return status 2.
-pub fn dispatch(root: Option<Menu>, args: &[String]) -> Result<ExitCode> {
+pub fn dispatch(args: &[String]) -> Result<ExitCode> {
     match args {
         [shell, action]
             if shell == "fish" && matches!(action.as_str(), "--install" | "--uninstall") =>
@@ -362,7 +353,7 @@ pub fn dispatch(root: Option<Menu>, args: &[String]) -> Result<ExitCode> {
             install(action == "--uninstall")?
         }
         [shell] if matches!(shell.as_str(), "fish" | "zsh") => {
-            print!("{}", snapshot(root, shell == "fish")?)
+            print!("{}", snapshot(shell == "fish")?)
         }
         _ => {
             eprintln!(

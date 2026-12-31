@@ -16,9 +16,6 @@ const ROOT: &str = r#"mod api
 [positional-arguments]
 [script("just-more", "--overview")]
 default *args:
-    [Menus.test]
-    recipe = "test"
-    help = "Run the tests."
 
 [positional-arguments]
 help *args:
@@ -28,21 +25,22 @@ help *args:
 build:
     @echo "ran build"
 
+# Run the tests.
 [positional-arguments]
 [script("just-more")]
 test *args:
-    [Suites.py]
+    [Py]
     recipe = "_run pytest"
     args = "[args...]"
     help = "Run the Python tests."
     long_help = "Run the Python tests. Arguments go to the test runner."
 
-    [Suites."js unit"]
+    [JS.unit]
     recipe = "_run vitest"
     args = "[args...]"
     help = "Run the JavaScript unit tests."
 
-    [Suites."js e2e"]
+    [JS.e2e]
     recipe = "_run playwright"
     help = "Run the browser tests."
 
@@ -50,12 +48,11 @@ test *args:
 [positional-arguments]
 [script("just-more")]
 check *args:
-    [Checks.""]
     recipe = "_run check"
     args = "[path]"
     help = "Check everything."
 
-    [Checks.types]
+    [types]
     recipe = "_run types"
     help = "Check the types."
 
@@ -63,7 +60,6 @@ check *args:
 [positional-arguments]
 [script("just-more")]
 lint *args:
-    [""]
     recipe = "_run lint"
     args = "[args...]"
     help = "Lint the sources."
@@ -80,7 +76,7 @@ ping:
 [positional-arguments]
 [script("just-more")]
 docs *args:
-    [Build."build pdf"]
+    [Build.pdf]
     recipe = "api::_render"
     help = "Render the API manual."
 
@@ -129,7 +125,7 @@ fn help_ahead_of_a_command_describes_it() {
 fn project_help_gives_the_same_answer_as_the_menu() {
     let dir = project();
     assert_eq!(just(&dir, &["help", "test", "py"]), PY);
-    for path in [&["js"][..], &["js", "unit"], &["js", "e2e"], &["suites"]] {
+    for path in [&["js"][..], &["js", "unit"], &["js", "e2e"], &["py"]] {
         let menu = just(&dir, &[&["test", "help"], path].concat());
         assert_eq!(just(&dir, &[&["help", "test"], path].concat()), menu);
         assert!(!menu.contains("ran "), "{menu}");
@@ -369,13 +365,13 @@ fn project_help_describes_recipes_and_groups() {
         just(&dir, &["help", "build"]),
         "just build\n\nCompile the project.\n"
     );
-    let menus = just(&dir, &["help", "menus"]);
+    let test = just(&dir, &["help", "test"]);
     assert!(
-        menus.contains("just test") && menus.contains("just check"),
-        "{menus}"
+        test.contains("just test py") && test.contains("just test js unit"),
+        "{test}"
     );
-    assert!(!menus.contains("just build"), "{menus}");
-    assert_eq!(just(&dir, &["default", "help", "Menus"]), menus);
+    assert!(!test.contains("just build"), "{test}");
+    assert_eq!(just(&dir, &["default", "help", "test"]), test);
 }
 
 #[test]
@@ -422,8 +418,8 @@ fn completions_offer_the_same_paths_after_either_help() {
             .map(|(_, tail)| tail.split('\t').next().unwrap())
             .collect::<Vec<_>>()
     };
-    assert_eq!(choices("help"), ["lint", "test", "check", "api"]);
-    assert_eq!(choices("help test"), ["suites", "py", "js"]);
+    assert_eq!(choices("help"), ["test", "check", "lint", "api"]);
+    assert_eq!(choices("help test"), ["py", "js"]);
     assert_eq!(choices("help test"), choices("test help"));
     assert_eq!(choices("help test js"), ["unit", "e2e"]);
     assert_eq!(choices("help test js unit"), [""]);

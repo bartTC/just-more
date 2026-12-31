@@ -25,49 +25,105 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 /// Group commands by heading in the order they appear in the menu.
 ///
-/// Headings organize help. Command lookup spans all groups, so names should
-/// be unique across the menu even when their headings differ.
+/// A command's name holds the words users type after the menu's name, the
+/// words of its groups included. The menu's own command has an empty name.
 type Menu = IndexMap<String, IndexMap<String, Entry>>;
 
 /// Join the names of nested groups into one heading, such as `AWS › Data`.
 pub const NESTED: &str = " › ";
 
-/// Read a menu from the TOML body of a script recipe.
+/// Read a menu and its label from the TOML body of a script recipe.
 ///
 /// Commands outside any group are collected under an empty heading and come
-/// first. A group without commands of its own leaves no heading behind.
-fn parse_menu(text: &str) -> Result<Menu> {
+/// first. A group without commands of its own leaves no heading behind. The
+/// optional `label` at the top of the menu replaces the recipe's name as the
+/// menu's heading in the listing of every command.
+fn parse_menu(text: &str) -> Result<(Menu, String)> {
+    let mut table: toml::Table = toml::from_str(text)?;
+    let label = match table.remove("label") {
+        Some(toml::Value::String(label)) => label,
+        Some(_) => return Err("Expected a string for label".into()),
+        None => String::new(),
+    };
     let mut menu = Menu::new();
-    collect_group(&mut menu, "", toml::from_str(text)?)?;
+    collect_group(&mut menu, "", "", table)?;
     menu.retain(|_, commands| !commands.is_empty());
-    Ok(menu)
+    Ok((menu, label))
 }
 
 /// Sort the tables of one level into commands and nested groups.
 ///
-/// A table that holds only tables is a group, at any depth. Every other
-/// table is a command, so a missing or misspelled field is reported for it.
-/// Reserving the heading first keeps a group ahead of its nested groups.
-fn collect_group(menu: &mut Menu, heading: &str, table: toml::Table) -> Result<()> {
+/// Each table name is one word of the command, typed in lowercase:
+/// `[AWS.console]` is `aws console` under the heading `AWS`. A table that
+/// holds other tables is a group. The fields beside those tables, or at the
+/// top of the menu, describe the command that the group or the menu runs
+/// under its own name. Every other table is a command, so a missing or
+/// misspelled field is reported for it. Reserving the heading first keeps a
+/// group ahead of its nested groups.
+fn collect_group(menu: &mut Menu, heading: &str, path: &str, table: toml::Table) -> Result<()> {
     menu.entry(heading.to_owned()).or_default();
+    let mut fields = toml::Table::new();
+    let mut groups = Vec::new();
     for (name, value) in table {
-        let toml::Value::Table(child) = value else {
-            return Err(format!("Expected a table for {name:?}").into());
-        };
-        if child.values().all(toml::Value::is_table) {
+        match value {
+            toml::Value::Table(child) => groups.push((name, child)),
+            value => drop(fields.insert(name, value)),
+        }
+    }
+    if !fields.is_empty() {
+        menu[heading].insert(path.to_owned(), command(path, fields)?);
+    }
+    for (name, child) in groups {
+        if name.is_empty() {
+            return Err(
+                "A table needs a name. Put the fields of the menu's own command at the top \
+                 of the menu, above the first table."
+                    .into(),
+            );
+        }
+        if name.contains(char::is_whitespace) {
+            let words: Vec<_> = name.split_whitespace().collect();
+            return Err(format!(
+                "{name:?} holds a space. Give each word its own table, as in [{}].",
+                words.join(".")
+            )
+            .into());
+        }
+        let words = format!("{path} {}", name.to_lowercase());
+        if child.values().any(toml::Value::is_table) {
             let nested = if heading.is_empty() {
                 name
             } else {
                 format!("{heading}{NESTED}{name}")
             };
-            collect_group(menu, &nested, child)?;
+            collect_group(menu, &nested, words.trim_start(), child)?;
         } else {
-            let entry = toml::Value::Table(child).try_into()?;
-            menu[heading].insert(name, entry);
+            let words = words.trim_start();
+            menu[heading].insert(words.to_owned(), command(words, child)?);
         }
     }
     Ok(())
 }
+
+/// Read the fields of one command and name it in the report of a missing or
+/// misspelled field.
+fn command(path: &str, fields: toml::Table) -> Result<Entry> {
+    toml::Value::Table(fields)
+        .try_into()
+        .map_err(|err: toml::de::Error| {
+            let subject = if path.is_empty() {
+                "the menu's own command"
+            } else {
+                path
+            };
+            format!("{subject}: {}", err.message()).into()
+        })
+}
+
+/// Reject a menu in the default recipe, which held the headings before
+/// recipes named their own group.
+const DEFAULT_MENU: &str = "The default recipe no longer holds a menu. Leave its body empty and put \
+     [group(\"Name\")] above each recipe that belongs under a heading.";
 
 /// Ask for help with the first word after a menu's name.
 ///
@@ -94,6 +150,10 @@ struct Entry {
     flags: Vec<String>,
     #[serde(default)]
     shorthand: String,
+    /// The heading of a menu in the listing of every command, taken from the
+    /// `label` at the top of that menu and never from a command's table.
+    #[serde(skip)]
+    label: String,
 }
 
 impl Entry {
@@ -169,7 +229,8 @@ fn filter_branch(menu: &mut Menu, path: &[String]) -> bool {
     true
 }
 
-/// Find the command a menu runs under its own name, declared as `[Group.""]`.
+/// Find the command a menu runs under its own name, declared by the fields
+/// at the top of the menu.
 ///
 /// It runs when no longer command matches, so the menu's argument checks also
 /// cover a recipe that has no subcommands at all.
@@ -380,7 +441,7 @@ fn run() -> Result<ExitCode> {
     let mut view = View::default();
     let path = if let Some(selected) = View::parse(&path) {
         let Some(file) = argv.next() else {
-            return Ok(selected.show(&Recipes::dump()?.catalog(None)?));
+            return Ok(selected.show(&Recipes::dump()?.catalog()?));
         };
         view = selected;
         file
@@ -394,16 +455,20 @@ fn run() -> Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
     if path == "--completions" {
-        return completion::dispatch(None, &args);
+        return completion::dispatch(&args);
     }
     let name = Path::new(&path)
         .file_name()
         .and_then(|s| s.to_str())
         .ok_or("Missing recipe name")?;
-    let menu = parse_menu(&fs::read_to_string(&path)?)?;
+    let text = fs::read_to_string(&path)?;
+    if name == "default" && !text.trim().is_empty() {
+        return Err(DEFAULT_MENU.into());
+    }
+    let (menu, _) = parse_menu(&text)?;
     let first = args.first().map(String::as_str);
     if name == "default" && first == Some("--completions") {
-        return completion::dispatch(Some(menu), &args[1..]);
+        return completion::dispatch(&args[1..]);
     }
     if name == "default"
         && let [arg] = args.as_slice()
@@ -417,7 +482,7 @@ fn run() -> Result<ExitCode> {
     if asks_help || (args.is_empty() && !runs_bare) {
         let topic = args.get(1..).unwrap_or_default();
         if name == "default" {
-            let catalog = Recipes::dump()?.catalog(Some(menu))?;
+            let catalog = Recipes::dump()?.catalog()?;
             return match topic {
                 [] if asks_help => Ok(View::Expanded.show(&catalog)),
                 [] => Ok(view.show(&catalog)),

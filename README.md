@@ -3,9 +3,9 @@
 Turn a [just](https://just.systems/) recipe into a menu of nested commands
 with grouped help and tab completion for Fish and Zsh.
 
-![just with the compact overview](https://raw.githubusercontent.com/bartTC/just-more/main/.github/just-more-overview.png)
+![just with the compact overview](https://raw.githubusercontent.com/bartTC/just-more/main/website/images/just-more-overview.png)
 
-![just help with the expanded listing](https://raw.githubusercontent.com/bartTC/just-more/main/.github/just-more.png)
+![just help with the expanded listing](https://raw.githubusercontent.com/bartTC/just-more/main/website/images/just-more.png)
 
 ## Installation
 
@@ -51,8 +51,8 @@ for your approval before installing anything or editing files.
 
 Save the [example Justfile](https://raw.githubusercontent.com/bartTC/just-more/main/example/Justfile) as `Justfile` in an empty
 directory and run `just default --tree` there. The ordinary recipes appear first.
-Under **Release**, a heading the example chose itself, `docs`, `deploy` and
-`ops` each have their own subcommands.
+`docs` follows under **Development**, and `deploy` and `ops` under
+**Operations**. Each of the three has its own subcommands.
 The example only prints what it would do.
 
 ```text
@@ -61,46 +61,42 @@ just
 ├── just clean  Remove build artifacts.
 ├── just links  Check the project links.
 ├── just test  Run the tests.
-└── Release
-    ├── just docs
-    │   ├── Build
-    │   │   ├── build html
-    │   │   └── build pdf
-    │   └── Checks
-    │       ├── check <chapter>
-    │       └── check links
+├── Development
+│   └── just docs
+│       ├── build
+│       │   ├── html
+│       │   └── pdf
+│       ├── check <chapter>
+│       └── check links
+└── Operations
     ├── just deploy
-    │   └── Environments
-    │       ├── staging
-    │       └── production
-    │           ├── prepare
-    │           └── publish
+    │   ├── status
+    │   ├── staging
+    │   └── production
+    │       ├── status
+    │       ├── prepare
+    │       └── publish
     └── just ops
         ├── status
-        └── AWS
+        └── aws
             ├── templates
-            └── Data
-                └── sync [source] [dest]
+            └── data sync [app]
 ```
 
 `just links` and `just docs check links` are independent commands. The first
 is a regular recipe and the second belongs to the manual. Run
-`just deploy help production` to see only the two production commands.
+`just deploy help production` to see only the three production commands.
 
 ### Start with ordinary recipes
 
 You can adopt `just-more` one menu at a time. Leave existing recipes in
-place. The following three blocks go in the same Justfile. With these
+place. The blocks in this and the next two sections go in the same Justfile. With these
 blocks alone, typing `just` runs the first recipe, `build`.
 
 ```just
 # Compile the project.
 build:
     @echo "Building project"
-
-# Run the tests.
-test:
-    @echo "Running tests"
 
 # Remove build artifacts.
 clean:
@@ -109,6 +105,10 @@ clean:
 # Check the project links.
 links:
     @echo "Checking project links"
+
+# Run the tests.
+test:
+    @echo "Running tests"
 ```
 
 `just links` runs the shell command directly. Its comment supplies the
@@ -118,14 +118,15 @@ description in both `just --list` and the `just-more` overview.
 
 ```just
 # Build and check the manual.
+[group("Development")]
 [positional-arguments]
 [script("just-more")]
 docs *args:
-    [Build."build html"]
+    [Build.html]
     recipe = "_render html"
     help = "Build the HTML manual."
 
-    [Build."build pdf"]
+    [Build.pdf]
     recipe = "_render pdf"
     help = "Build the PDF manual."
     long_help = """
@@ -134,15 +135,22 @@ docs *args:
     To check for broken links first, run `just docs check links`.
     """
 
-    [Checks.check]
+    # `just docs check links` runs the command `links` below, not this one.
+    # For a chapter of that name, type `just docs check -- links`.
+    [Check]
     recipe = "_check"
     args = "<chapter>"
     help = "Check a chapter by name."
 
-    [Checks."check links"]
+    [Check.links]
     recipe = "_links"
     help = "Check all links in the manual."
+```
 
+The menu runs private recipes. The example keeps them at the end of the
+Justfile, below everything `just` lists:
+
+```just
 # A leading `_` hides the recipe from `just --list`.
 # You can still run `just _render pdf` directly.
 _render format:
@@ -162,15 +170,17 @@ Follow `just docs build pdf` through the example.
    `[script("just-more")]` tells `just` to write the recipe body to a temporary
    file and pass its path to `just-more`. With `[positional-arguments]`, the
    words `build` and `pdf` follow the path as separate arguments.
-2. **Find the command.** In `[Build."build pdf"]`, `Build` is the group heading
-   and `"build pdf"` is the command you type. The heading can change without
-   changing the command.
+2. **Find the command.** Each part of a table's name is one word of the
+   command, typed in lowercase. `[Build.pdf]` is `build pdf`, and `Build`
+   is also the heading the two build commands share in the help.
+   `[group("Development")]` above the recipe is Just's own attribute. It
+   names the heading that `docs` is listed under and is never typed.
 3. **Run the recipe.** `recipe = "_render pdf"` tells `just-more` to run
    `just -- _render pdf`. The `_render` recipe receives `pdf` as its `format`
    parameter and prints `Rendering pdf`. Menu entries can call both private
    and public recipes.
 
-With no arguments, `just docs` lists the groups. To read about one command,
+With no arguments, `just docs` lists its commands by group. To read about one command,
 put the word `help` in front of its path. Both calls show the same PDF
 description without running the recipe. The second one needs the `help`
 recipe from [the default recipe](#add-a-default-recipe) below.
@@ -195,35 +205,50 @@ menu keeps its own `help`, `-h` and `--help`.
 ### Extend one branch
 
 Add this second menu anywhere in the Justfile. Only `production` has
-subcommands. `just deploy staging` runs immediately.
+subcommands. `just deploy staging` runs immediately. The same word can
+name a command on two levels: `just deploy status` covers every
+environment and `just deploy production status` only production.
 
 ```just
 # Preview a deployment.
+[group("Operations")]
 [positional-arguments]
 [script("just-more")]
 deploy *args:
-    [Environments.staging]
-    recipe = "_deploy 'Deploying to staging'"
+    [status]
+    recipe = "_deploy status all"
+    help = "Show which release runs where."
+
+    [staging]
+    recipe = "_deploy release staging"
     help = "Deploy to staging."
 
-    [Environments."production prepare"]
-    recipe = "_deploy 'Preparing production'"
+    [Production.status]
+    recipe = "_deploy status production"
+    help = "Show the production release."
+
+    [Production.prepare]
+    recipe = "_deploy prepare production"
     help = "Prepare the production release."
 
-    [Environments."production publish"]
-    recipe = "_deploy 'Publishing to production'"
+    [Production.publish]
+    recipe = "_deploy publish production"
     help = "Publish the production release."
+```
 
+Its private recipe:
+
+```just
 [positional-arguments]
-_deploy action:
-    @echo "$1"
+_deploy action environment:
+    @echo "Running deploy $1 for $2"
 ```
 
 ### Add a default recipe
 
 To get both listings in the screenshots, the compact overview from `just` and
-the expanded listing from `just help`, put this block at the top of your
-Justfile. If it already has a `default` or `help` recipe that only lists the
+the expanded listing from `just help`, add this block to your
+Justfile. If the Justfile already has a `default` or `help` recipe that only lists the
 recipes, as `just --list` does, the block replaces it.
 
 If bare `just` runs a task for you today and you want to keep that, give the
@@ -238,17 +263,6 @@ work either way.
 [positional-arguments]
 [script("just-more", "--overview")]
 default *args:
-    [Release.docs]
-    recipe = "docs"
-    help = "Build and check the manual."
-
-    [Release.deploy]
-    recipe = "deploy"
-    help = "Preview a deployment."
-
-    [Release.ops]
-    recipe = "ops"
-    help = "Operate the cloud setup."
 
 [positional-arguments]
 help *args:
@@ -259,17 +273,27 @@ completions *args:
     @just default --completions "$@"
 ```
 
+The `default` recipe has no body. Everything the listings show comes from
+the recipes themselves:
+
+| What you see | Where it comes from |
+| --- | --- |
+| Heading, such as `Operations` | `[group("Operations")]` above the recipe. A recipe without it is listed first, without a heading. |
+| Description | The comment above the recipe. |
+| Order | The order of the recipes in the Justfile. |
+
+`[group]` is Just's own attribute, so `just --list` shows the same headings.
+It works on a menu and on an ordinary recipe alike. If a recipe has several
+groups, the first one counts.
+
 Run `just` for a compact overview with one line for each menu. Run
 `just help` to list every public command with its arguments and a short
 description, and `just help docs build pdf` to read about a single command. Run `just default --tree` for the tree shown above. You can
-[choose another listing for bare `just`](#configure-what-bare-just-shows). The heading
-`Release` is the example's own choice. `[Release.docs]`, `[Release.deploy]`
-and `[Release.ops]` place the menus under it and set their position and summary in the compact
-overview. A menu you don't list there still appears, under the default heading
-`Menus`.
+[choose another listing for bare `just`](#configure-what-bare-just-shows).
 
-All three views and shell completions read `just --dump --dump-format json`.
-For native modules, `just --summary` identifies public paths. Keep menu
+All three views and shell completions read `just --dump --dump-format json`,
+and `just --summary --unsorted` for the order of the recipes and the public
+paths of native modules. Keep menu
 bodies as literal TOML so they can be read without running the recipes.
 
 ### Split a large Justfile by menu
@@ -328,7 +352,7 @@ directory before editing the Justfile.
 
 | Preview | What you see |
 | --- | --- |
-| `just-more --expanded` (default) | Full commands grouped by menu, with arguments and short descriptions. |
+| `just-more --expanded` (default) | Full commands under the headings of the overview and grouped by menu, with arguments and short descriptions. |
 | `just-more --overview` | Top-level summaries with command counts for menus and modules. |
 | `just-more --tree` | A compact tree of command paths and arguments. |
 
@@ -349,10 +373,11 @@ commands, and `just --list` uses Just's own formatting.
 
 ## Menu configuration
 
-Each `[Group."command name"]` table defines one command. A command can also
+Each table with a `recipe` defines one command, and each part of the table's
+name is one word of it: `[Build.pdf]` is `build pdf`. A command can also
 stand [outside any group, and groups can nest](#group-commands-or-leave-them-ungrouped).
-Groups appear in declaration order. Command names must be unique within a menu. The longest
-match wins, so `check links` takes precedence over `check`. Any remaining
+Groups appear in declaration order. A name is a single word without spaces.
+The longest match wins, so `check links` takes precedence over `check`. Any remaining
 arguments follow the fixed arguments in `recipe`, preserving quoted values
 such as `"Getting started"` as a single argument.
 
@@ -372,24 +397,33 @@ counted as unexpected. They always reach the recipe.
 Detailed help preserves paragraphs and wraps at 80 columns or the terminal
 width, whichever is smaller. If the command also has subcommands, only the
 requested command expands. Its children keep their short descriptions.
-Command paths take precedence over group headings. If no command matches,
-help looks up the group name case-insensitively. `just docs help checks`
-lists the Checks group.
+`just docs help check` lists the commands of the group `Check`.
+
+Two fields can stand at the top of a menu, above its first table:
+
+| Field | Meaning |
+| --- | --- |
+| `label` | Optional heading for the menu in `just help`, such as `"Database"` for a recipe named `db`. Without it, the heading is the recipe's name with a capital letter. |
+| `recipe`, `help` and the other command fields | The command [the menu runs itself](#let-a-menu-run-a-command-itself). |
 
 ### Group commands or leave them ungrouped
 
-A table that holds a command's fields is a command. A table that holds only
-other tables is a group. That is all `just-more` looks at, so a menu can mix
-three forms:
+A table that holds a command's fields is a command. A table that holds other
+tables is a group. A group is a word of its commands and their heading in the
+help, so a menu can mix three forms:
 
-- `[status]` is a command without a group. Use it for a small menu where a
-  heading would only repeat the menu's name.
-- `[AWS.templates]` puts the command under the heading `AWS`.
-- `[AWS.Data.sync]` nests the group `Data` in `AWS`. Groups can nest to any
-  depth.
+- `[status]` is a command without a group: `just ops status`. Use it for a
+  small menu where a heading would only repeat the menu's name.
+- `[AWS.templates]` is `just ops aws templates` under the heading `AWS`.
+- `[AWS.Data.sync]` nests the group `Data` in `AWS`:
+  `just ops aws data sync`. Groups can nest to any depth.
+
+The heading shows a group as the table spells it. The word you type is the
+same in lowercase.
 
 ```just
 # Operate the cloud setup.
+[group("Operations")]
 [positional-arguments]
 [script("just-more")]
 ops *args:
@@ -403,9 +437,13 @@ ops *args:
 
     [AWS.Data.sync]
     recipe = "_ops sync"
-    args = "[source] [dest]"
-    help = "Copy the data between apps."
+    args = "[app]"
+    help = "Copy the data from another app."
+```
 
+Its private recipe:
+
+```just
 [positional-arguments]
 _ops *args:
     @echo "Running ops $@"
@@ -416,28 +454,32 @@ $ just ops
 just ops <command> [arguments]
 just ops help <command|group>
 
-  just ops status                 Show the state of all apps.
+  just ops status                Show the state of all apps.
 
 AWS ────────────────────────────────────────────────────────────────────────────
-  just ops templates              Compile the CloudFormation templates.
+  just ops aws templates         Compile the CloudFormation templates.
 
 AWS › Data ─────────────────────────────────────────────────────────────────────
-  just ops sync [source] [dest]   Copy the data between apps.
+  just ops aws data sync [app]   Copy the data from another app.
 ```
 
 Commands without a group come first. A nested group gets one heading with
 its whole path, and the tree in `just default --tree` shows the nesting. A group that
 only holds other groups gets no heading of its own.
 
-Groups are for display only. You type `just ops sync`, whatever group the
-command is in. `just ops help data` and `just ops help aws` list a group by
-its name, the second one together with its nested groups.
+`just ops help aws` lists the commands of a group, together with those of
+its nested groups, and `just ops help aws data` only the nested one.
+
+A group can run a command under its own name as well. Give its table the
+fields of a command next to the tables below it. In the example, `[Check]`
+has a `recipe` and `[Check.links]` is its subcommand, so both
+`just docs check intro` and `just docs check links` work.
 
 ### Let a menu run a command itself
 
-A table with an empty command name, such as `[Tests.""]`, names the recipe
-that the menu runs when no other command matches. Use it for a recipe that
-takes no arguments. `just` reads every further word as another recipe, so
+The fields of a command at the top of a menu, above its first table, name
+the recipe that the menu runs when no other command matches. Use it for a
+recipe that takes no arguments. `just` reads every further word as another recipe, so
 with a plain `test` recipe, `just test docs` runs the tests and then `docs`.
 As a menu, `test` rejects the extra word with status 2.
 
@@ -446,7 +488,6 @@ As a menu, `test` rejects the extra word with status 2.
 [positional-arguments]
 [script("just-more")]
 test *args:
-    [Tests.""]
     recipe = "_test"
     help = "Run every test."
 
@@ -484,7 +525,7 @@ working next to the menu command.
 [positional-arguments]
 [script("just-more")]
 test *args:
-    [Suites.py]
+    [Py]
     recipe = "_test_py"
     args = "[args...]"
     help = "Run the Python tests."

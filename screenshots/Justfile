@@ -6,13 +6,6 @@
 [positional-arguments]
 [script("just-more", "--overview")]
 default *args:
-    [Release.test]
-    recipe = "test"
-    help = "Run the test suites."
-
-    [Release.deploy]
-    recipe = "deploy"
-    help = "Ship a release."
 
 [positional-arguments]
 help *args:
@@ -35,19 +28,20 @@ lint:
     @echo "Linting project"
 
 # Run the test suites.
+[group("Development")]
 [positional-arguments]
 [script("just-more")]
 test *args:
-    [Suites.unit]
+    [unit]
     recipe = "_pytest"
     args = "[args...]"
     help = "Run the unit tests with pytest."
 
-    [Suites.integration]
+    [integration]
     recipe = "_test integration"
     help = "Run the tests that need a database."
 
-    [Suites.e2e]
+    [e2e]
     recipe = "_test end-to-end"
     args = "[browser]"
     help = "Run the end-to-end tests in a browser."
@@ -56,14 +50,14 @@ test *args:
 
     Pass a browser name to test in that browser only. Without one, the tests run in Chromium, Firefox and WebKit in turn.
 
-    A failed test leaves a screenshot and a trace in `test-results/`. Open the trace with `just test report`.
+    A failed test leaves a screenshot and a trace in `test-results/`. Open the trace with `just test report traces`.
     """
 
-    [Reports.coverage]
+    [Report.coverage]
     recipe = "_report coverage"
     help = "Show which lines the tests ran."
 
-    [Reports.report]
+    [Report.traces]
     recipe = "_report traces"
     help = "Open the traces of failed tests."
 
@@ -79,6 +73,7 @@ _report kind:
     @echo "Opening {{kind}}"
 
 # Ship a release.
+[group("Operations")]
 [positional-arguments]
 [script("just-more")]
 deploy *args:
@@ -86,15 +81,15 @@ deploy *args:
     recipe = "_deploy 'Checking the environments'"
     help = "Show which release runs where."
 
-    [Environments.staging]
+    [staging]
     recipe = "_deploy 'Deploying to staging'"
     help = "Deploy to staging."
 
-    [Environments.Production."production prepare"]
+    [Production.prepare]
     recipe = "_deploy 'Preparing production'"
     help = "Prepare the production release."
 
-    [Environments.Production."production publish"]
+    [Production.publish]
     recipe = "_deploy 'Publishing to production'"
     help = "Publish the production release."
 

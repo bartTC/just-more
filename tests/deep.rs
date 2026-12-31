@@ -32,7 +32,7 @@ fn native_modules_keep_their_path_in_help_and_errors() {
     let docs = r#"[positional-arguments]
 [script("just-more")]
 docs *args:
-    [Build."build pdf"]
+    [Build.pdf]
     recipe = "api::v2::_render"
     help = "Render PDF."
 _render:
@@ -204,7 +204,7 @@ fn terminal_width_without_columns_stacks_descriptions() {
         .find(|line| line.starts_with("Local "))
         .unwrap();
     assert_eq!(rule.width(), 48);
-    assert!(text.contains("just docs build\n    Build the manual."));
+    assert!(text.contains("just docs local build\n    Build the manual."));
 }
 
 #[test]

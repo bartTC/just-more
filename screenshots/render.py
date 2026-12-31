@@ -20,7 +20,7 @@ LINE = 58
 # The caption sits in its own band above the terminal lines.
 CAPTION = 104
 # The three short screenshots share one height so the page doesn't jump.
-MIN_ROWS = 15
+MIN_ROWS = 16
 # JetBrains Mono glyphs are 0.6 em wide.
 FONT_SIZE = (WIDTH - 2 * PADDING) / COLUMNS / 0.6
 

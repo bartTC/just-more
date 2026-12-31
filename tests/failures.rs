@@ -13,11 +13,11 @@ fn missing_required_variadic_argument_shows_only_the_matched_command() {
         r#"[positional-arguments]
 [script("just-more")]
 mac *args:
-    ["UI Automation"."build test"]
+    [build.test]
     recipe = "_build"
     help = "Build the test app."
 
-    ["UI Automation".ui]
+    [ui]
     recipe = "_ui"
     args = "<command...>"
     help = "Drive the test app."
@@ -80,13 +80,13 @@ fn recipe_parsing_and_launch_errors_are_reported() {
     let dir = tempdir().unwrap();
     let recipe = dir.path().join("docs");
     for (body, expected) in [
-        ("[Build.run]\nhelp = 'Broken'", "missing field"),
+        ("[run]\nhelp = 'Broken'", "run: missing field `recipe`"),
         (
-            "[Build.run]\nhelp = 'Bad quote'\nrecipe = \"'broken\"",
+            "[run]\nhelp = 'Bad quote'\nrecipe = \"'broken\"",
             "Invalid recipe quoting",
         ),
         (
-            "[Build.run]\nhelp = 'Missing just'\nrecipe = '_build'\nargs = '[files...]'",
+            "[run]\nhelp = 'Missing just'\nrecipe = '_build'\nargs = '[files...]'",
             "os error 2",
         ),
     ] {
@@ -156,20 +156,22 @@ fn an_empty_dump_is_an_error_even_when_just_exits_successfully() {
 }
 
 #[test]
-fn tree_reports_broken_justfiles_and_missing_menus() {
+fn tree_reports_broken_justfiles_and_menus() {
     let dir = tempdir().unwrap();
-    fs::write(
-        dir.path().join("default"),
-        "[Tools.docs]\nrecipe = 'docs'\nhelp = 'Build'",
-    )
-    .unwrap();
+    fs::write(dir.path().join("default"), "").unwrap();
+    let menu = |body: &str| {
+        format!("[positional-arguments]\n[script(\"just-more\")]\ndocs *args:\n{body}")
+    };
     for (body, expected) in [
-        ("invalid !!!", "error"),
-        ("other:\n    @echo unused", "Missing menu: docs"),
-        ("docs:\n    invalid", "expected"),
+        ("invalid !!!".to_owned(), "error"),
+        (menu("    invalid\n"), "expected"),
         (
-            "docs:\n    @echo {{justfile_directory()}}",
+            menu("    @echo {{justfile_directory()}}\n"),
             "Expected literal TOML",
+        ),
+        (
+            menu("    [Build.\"build html\"]\n    recipe = 'x'\n    help = 'y'\n"),
+            "holds a space",
         ),
     ] {
         fs::write(dir.path().join("Justfile"), body).unwrap();
@@ -189,4 +191,66 @@ fn tree_reports_broken_justfiles_and_missing_menus() {
             );
         }
     }
+}
+
+#[test]
+fn invalid_menus_name_the_fault() {
+    let dir = tempdir().unwrap();
+    let menu = |body: &str| {
+        format!("[positional-arguments]\n[script(\"just-more\")]\ndocs *args:\n{body}")
+    };
+    for (body, expected) in [
+        (
+            menu("    [\"\"]\n    recipe = 'x'\n    help = 'y'\n"),
+            "A table needs a name.",
+        ),
+        (menu("    [Empty]\n"), "empty: missing field `recipe`"),
+        (
+            menu("    label = 1\n    [run]\n    recipe = 'x'\n    help = 'y'\n"),
+            "Expected a string for label",
+        ),
+        (
+            menu("    [Build.\"build html\"]\n    recipe = 'x'\n    help = 'y'\n"),
+            "Give each word its own table, as in [build.html].",
+        ),
+    ] {
+        fs::write(dir.path().join("Justfile"), body).unwrap();
+        let out = just_at(dir.path()).args(["docs", "help"]).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains(expected),
+            "{out:?}"
+        );
+    }
+}
+
+#[test]
+fn default_recipe_must_leave_its_body_empty() {
+    let dir = tempdir().unwrap();
+    fs::write(
+        dir.path().join("Justfile"),
+        "[positional-arguments]\n[script(\"just-more\")]\ndefault *args:\n    [tools]\n    recipe = 'x'\n    help = 'y'\n",
+    )
+    .unwrap();
+    let out = just_at(dir.path())
+        .args(["default", "--tree"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("The default recipe no longer holds a menu"),
+        "{out:?}"
+    );
+    // The listings read the Justfile themselves and report the same.
+    let out = Command::new(BIN)
+        .current_dir(dir.path())
+        .arg("--tree")
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&out.stderr)
+            .starts_with("The default recipe no longer holds a menu"),
+        "{out:?}"
+    );
 }

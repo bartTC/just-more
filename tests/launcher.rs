@@ -17,10 +17,6 @@ const PROJECT: &str = r#"[default]
 [positional-arguments]
 [script("UVX", "just-more", "--overview")]
 default *args:
-    [Menus.docs]
-    recipe = "docs"
-    help = "Build the manual."
-
 help:
     @just default --tree
 
@@ -32,7 +28,7 @@ completions *args:
 [positional-arguments]
 [script("UVX", "just-more==0.4.0")]
 docs *args:
-    [Build.html]
+    [html]
     recipe = "_run 'Rendering HTML'"
     help = "Build the HTML manual."
 
@@ -40,11 +36,11 @@ docs *args:
 [positional-arguments]
 [script("UVX", "just-more@0.4.0")]
 deploy *args:
-    [Environments.staging]
+    [staging]
     recipe = "_run 'Deploying to staging'"
     help = "Deploy to staging."
 
-    [Environments.production]
+    [production]
     recipe = "_run 'Deploying to production'"
     help = "Deploy to production."
 
@@ -113,6 +109,7 @@ fn a_tool_with_a_longer_name_is_not_a_menu() {
     let dir = project();
     let overview = just(&dir, &[]);
     assert!(overview.contains("  just notes [args...]"), "{overview}");
-    let menus = overview.find("Menus").unwrap();
-    assert!(overview.find("just notes").unwrap() < menus, "{overview}");
+    // Commands and menus share the listing in the order of the Justfile, ahead of the tools.
+    let tools = overview.find("Tools ─").unwrap();
+    assert!(overview.find("just notes").unwrap() < tools, "{overview}");
 }

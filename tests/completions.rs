@@ -54,7 +54,8 @@ fn fish_data_includes_each_level_and_stops_at_leaves() {
     assert_eq!(choices("cloud deploy region"), ["eu", "us"]);
     assert_eq!(choices("cloud deploy region eu"), ["blue", "blueberry"]);
     let blue = "cloud deploy region eu blue";
-    assert_eq!(choices("cloud help"), ["deploy", "reports", "version"]);
+    // Commands outside any group come first, so the top-level version leads.
+    assert_eq!(choices("cloud help"), ["version", "deploy"]);
     let publish = "cloud help deploy region eu blue publish";
     assert_eq!(choices(publish), ["preview"]);
     assert_eq!(choices(&format!("{publish} preview")), [""]);
@@ -62,7 +63,8 @@ fn fish_data_includes_each_level_and_stops_at_leaves() {
     for prefix in ["cloud -h", "cloud --help", "help", "help cloud"] {
         assert!(choices(prefix).is_empty(), "{prefix}");
     }
-    assert_eq!(choices(blue), ["publish", "status"]);
+    // Commands of a menu come before the groups nested in it, as in the listing.
+    assert_eq!(choices(blue), ["status", "publish"]);
     assert_eq!(
         choices(&format!("{blue} publish")),
         ["fast", "dry-run", "preview"]
@@ -139,7 +141,7 @@ test +names:
         r#"[positional-arguments]
 [script("just-more")]
 release *args:
-    [Publish."production push"]
+    [Production.push]
     recipe = "build prod"
     help = "Push a release."
 "#,
@@ -205,11 +207,9 @@ release *args:
 #[test]
 fn options_with_trailing_values_leave_free_form_completion_available() {
     let dump = serde_json::json!({"recipes": {
-        "default": {"attributes":[{"script":{"command":"just-more"}}], "body":[
-            ["[Services.docs]"], ["recipe = 'docs'"], ["help = 'Manual'"]
-        ]},
-        "docs": {"body":[
-            ["[Build.export]"], ["recipe = '_export'"], ["flags = ['dry', 'verbose']"],
+        "default": {"attributes":[{"script":{"command":"just-more"}}], "body":[]},
+        "docs": {"attributes":[{"script":{"command":"just-more"}}], "body":[
+            ["[export]"], ["recipe = '_export'"], ["flags = ['dry', 'verbose']"],
             ["args = '<html|pdf> [file]'"], ["help = 'Export the manual.'"]
         ]}
     }});
@@ -228,8 +228,8 @@ fn options_with_trailing_values_leave_free_form_completion_available() {
 fn malformed_dumps_never_emit_partial_suggestions() {
     for input in [
         "{",
-        r#"{"recipes":{"default":{"attributes":[{"script":{"command":"just-more"}}],"body":[42]}}}"#,
-        r#"{"recipes":{"default":{"attributes":[{"script":{"command":"just-more"}}],"body":[["[Tools.docs]"],["recipe = 'missing'"],["help = 'Missing'"]]}}}"#,
+        r#"{"recipes":{"default":{"attributes":[{"script":{"command":"just-more"}}],"body":[]},"tools":{"attributes":[{"script":{"command":"just-more"}}],"body":[42]}}}"#,
+        r#"{"recipes":{"default":{"attributes":[{"script":{"command":"just-more"}}],"body":[]},"tools":{"attributes":[{"script":{"command":"just-more"}}],"body":[["[docs]"],["recipe = 'missing'"]]}}}"#,
     ] {
         let out = with_input(Command::new(BIN).arg("--fish-data"), input.as_bytes());
         assert_eq!(out.status.code(), Some(1));

@@ -146,7 +146,7 @@ fn usage(name: &str, entry: &Entry) -> String {
 
 /// Spell the invocation that opens a menu.
 ///
-/// Bare `just` opens the default menu. Named menus include the recipe name
+/// Bare `just` opens the project's listing. Named menus include the recipe name
 /// so users can copy a command directly from help.
 fn prefix(name: &str) -> String {
     if name == "default" {
@@ -199,19 +199,23 @@ impl<'a> Row<'a> {
 /// all command labels together, even across nested modules.
 struct Section<'a> {
     title: String,
-    group: &'a str,
+    group: String,
     base: String,
     commands: Vec<Row<'a>>,
 }
 
 /// Expand public menus in catalog order. Keep the module path in each
 /// invocation so commands can be copied directly from the listing.
+///
+/// A heading of the overview keeps its rule, and the menus below it become
+/// subheadings: `Ops`, then `Ops › AWS` for a group of that menu. A menu
+/// the overview lists without a heading gets the rule itself.
 fn expand<'a>(catalog: &'a Catalog, path: &str, sections: &mut Vec<Section<'a>>) {
     for (heading, entries) in &catalog.overview {
         let start = sections.len();
         let mut plain = Section {
             title: format!("{path}{heading}").trim_end().to_owned(),
-            group: "",
+            group: String::new(),
             base: format!("  just {path}"),
             commands: Vec::new(),
         };
@@ -221,33 +225,48 @@ fn expand<'a>(catalog: &'a Catalog, path: &str, sections: &mut Vec<Section<'a>>)
                 Some(Branch::Module(module)) => expand(module, &format!("{full} "), sections),
                 Some(Branch::Menu(menu)) if !menu.is_empty() => {
                     let mut chars = full.chars();
-                    let title = chars.next().unwrap_or_default().to_uppercase().to_string()
-                        + chars.as_str();
+                    let title = if entry.label.is_empty() {
+                        chars.next().unwrap_or_default().to_uppercase().to_string() + chars.as_str()
+                    } else {
+                        format!("{path}{}", entry.label)
+                    };
                     for (i, (group, commands)) in menu.iter().enumerate() {
+                        let section = if heading.is_empty() {
+                            Section {
+                                title: if i == 0 { title.clone() } else { String::new() },
+                                group: group.clone(),
+                                // Commands without a group line up under the menu title.
+                                base: if group.is_empty() {
+                                    format!("  just {full} ")
+                                } else {
+                                    format!("    just {full} ")
+                                },
+                                commands: Vec::new(),
+                            }
+                        } else {
+                            Section {
+                                title: String::new(),
+                                group: if group.is_empty() {
+                                    title.clone()
+                                } else {
+                                    format!("{title}{}{group}", crate::NESTED)
+                                },
+                                base: format!("    just {full} "),
+                                commands: Vec::new(),
+                            }
+                        };
                         sections.push(Section {
-                            title: if i == 0 { title.clone() } else { String::new() },
-                            group,
-                            // Commands without a group line up under the menu title.
-                            base: if group.is_empty() {
-                                format!("  just {full} ")
-                            } else {
-                                format!("    just {full} ")
-                            },
                             commands: commands.iter().map(Row::new).collect(),
+                            ..section
                         });
                     }
                 }
                 _ => plain.commands.push(Row::new((name, entry))),
             }
         }
-        // Ordinary recipes stay ahead of a menu the default menu lists without a group.
-        if !plain.commands.is_empty() {
-            let index = if heading.is_empty() {
-                start
-            } else {
-                sections.len()
-            };
-            sections.insert(index, plain);
+        // The heading and its ordinary recipes stay ahead of the menus.
+        if !plain.commands.is_empty() || (!heading.is_empty() && sections.len() > start) {
+            sections.insert(start, plain);
         }
     }
 }
@@ -263,7 +282,7 @@ fn sections<'a>(name: &str, menu: &'a Menu) -> Vec<Section<'a>> {
     menu.iter()
         .map(|(heading, entries)| Section {
             title: heading.clone(),
-            group: "",
+            group: String::new(),
             base: format!("  {} ", prefix(name)),
             commands: entries.iter().map(Row::new).collect(),
         })
@@ -364,7 +383,7 @@ fn listing(name: &str, sections: &[Section], error: Option<&str>, branch: &str) 
             if !heading.is_empty() {
                 out.push('\n');
             }
-            c.header(&mut out, &[("1", "  "), ("1", section.group)]);
+            c.header(&mut out, &[("1", "  "), ("1", &section.group)]);
         }
         for row in &section.commands {
             let (command, entry) = (row.name, row.entry);
@@ -429,11 +448,11 @@ impl Node {
     }
 }
 
-/// Group commands that share leading words within a menu section.
+/// Group commands that share leading words within a menu.
 ///
-/// Keep full labels when the heading already names the prefix or the prefix
-/// itself runs a command. A lone path also stays together for easy copying.
-fn command_nodes<'a>(c: &Console, heading: &str, commands: Vec<(&'a str, &'a Entry)>) -> Vec<Node> {
+/// Keep full labels when the prefix itself runs a command. A lone path also
+/// stays together for easy copying.
+fn command_nodes<'a>(c: &Console, commands: Vec<(&'a str, &'a Entry)>) -> Vec<Node> {
     let mut groups = indexmap::IndexMap::<_, Vec<_>>::new();
     for (name, entry) in commands {
         let first = name.split_whitespace().next().unwrap_or_default();
@@ -441,17 +460,14 @@ fn command_nodes<'a>(c: &Console, heading: &str, commands: Vec<(&'a str, &'a Ent
     }
     let mut nodes = Vec::new();
     for (word, entries) in groups {
-        if entries.len() > 1
-            && !word.eq_ignore_ascii_case(heading)
-            && entries.iter().all(|(name, _)| *name != word)
-        {
+        if entries.len() > 1 && entries.iter().all(|(name, _)| *name != word) {
             let suffixes = entries
                 .into_iter()
                 .map(|(name, entry)| (name[word.len()..].trim_start(), entry))
                 .collect();
             nodes.push(Node {
                 label: c.paint("1;36", word),
-                children: command_nodes(c, "", suffixes),
+                children: command_nodes(c, suffixes),
             });
         } else {
             nodes.extend(entries.into_iter().map(|(name, entry)| Node {
@@ -459,26 +475,6 @@ fn command_nodes<'a>(c: &Console, heading: &str, commands: Vec<(&'a str, &'a Ent
                 children: vec![],
             }));
         }
-    }
-    nodes
-}
-
-/// Find the branch for a heading, adding a node for each nested group on the
-/// way. Commands without a group hang directly below the menu.
-fn group_nodes<'a>(c: &Console, mut nodes: &'a mut Vec<Node>, heading: &str) -> &'a mut Vec<Node> {
-    for group in heading.split(crate::NESTED).filter(|g| !g.is_empty()) {
-        let label = c.paint("35", group);
-        let index = nodes
-            .iter()
-            .position(|node| node.label == label)
-            .unwrap_or_else(|| {
-                nodes.push(Node {
-                    label,
-                    children: vec![],
-                });
-                nodes.len() - 1
-            });
-        nodes = &mut nodes[index].children;
     }
     nodes
 }
@@ -502,26 +498,15 @@ fn tree_nodes(c: &Console, catalog: &Catalog, top: bool) -> Vec<Node> {
             let nested = match catalog.branches.get(name) {
                 Some(Branch::Help | Branch::Completions) => continue,
                 Some(Branch::Module(module)) => tree_nodes(c, module, false),
-                Some(Branch::Menu(menu)) => {
-                    let mut groups = Vec::new();
-                    for (heading, commands) in menu {
-                        let group = heading.rsplit(crate::NESTED).next().unwrap_or_default();
-                        let children = command_nodes(
-                            c,
-                            group,
-                            commands
-                                .iter()
-                                .map(|(k, v)| (k.trim(), v))
-                                .filter(|(k, _)| !k.is_empty())
-                                .collect(),
-                        );
-                        // The menu's own command is already the label of this node.
-                        if !children.is_empty() {
-                            group_nodes(c, &mut groups, heading).extend(children);
-                        }
-                    }
-                    groups
-                }
+                // The menu's own command is already the label of this node.
+                Some(Branch::Menu(menu)) => command_nodes(
+                    c,
+                    menu.values()
+                        .flatten()
+                        .map(|(k, v)| (k.as_str(), v))
+                        .filter(|(k, _)| !k.is_empty())
+                        .collect(),
+                ),
                 Some(Branch::Command(_)) | None => {
                     if !entry.help.is_empty() {
                         label += &c.paint(c.grey, &format!("  {}", entry.help));
@@ -548,8 +533,7 @@ fn tree_nodes(c: &Console, catalog: &Catalog, top: bool) -> Vec<Node> {
 
 /// Print the project's command hierarchy to standard output.
 ///
-/// A single `just` root connects ordinary recipes, menu groups and modules
-/// even when the project defines no default menu.
+/// A single `just` root connects ordinary recipes, menus and modules.
 pub fn tree(catalog: &Catalog) {
     let c = Console::new(false);
     let tree = Node {

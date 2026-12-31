@@ -9,7 +9,7 @@ const TEST: &str = r#"# Run the tests.
 [positional-arguments]
 [script("just-more")]
 test *args:
-    [Suites.py]
+    [Py]
     recipe = "_test_py"
     args = "[args...]"
     help = "Run the Python tests."

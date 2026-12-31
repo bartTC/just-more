@@ -56,8 +56,9 @@ approved, implement the agreed changes and verify them.
   2. **After.** Every public command after the change, as `just help` will
      print it. Each line has the full command as I would type it, its arguments
      and its short help. Copy the layout of this sample exactly and replace only
-     the commands: the first line, the indentation, the blank lines, the menu
-     headings with their rule and the aligned help column.
+     the commands: the first line, the indentation, the blank lines, the
+     headings with their rule, the menu names below them and the aligned help
+     column.
 
      ```text
      just <command> [arguments]
@@ -65,33 +66,35 @@ approved, implement the agreed changes and verify them.
        just build                         Compile the project.
        just test                          Run the tests.
 
-     Docs ───────────────────────────────────────────────────────────────────────────
+     Development ────────────────────────────────────────────────────────────────────
 
-       Build
+       Docs › Build
          just docs build html             Build the HTML manual.
          just docs build pdf              Build the PDF manual.
 
-       Checks
+       Docs › Check
          just docs check <chapter>        Check a chapter by name.
          just docs check links            Check all links in the manual.
 
-     Ops ────────────────────────────────────────────────────────────────────────────
-       just ops status                    Show the state of all apps.
+     Operations ─────────────────────────────────────────────────────────────────────
 
-       AWS
-         just ops templates               Compile the CloudFormation templates.
+       Ops
+         just ops status                  Show the state of all apps.
 
-       AWS › Data
-         just ops sync [source] [dest]    Copy the data between apps.
+       Ops › AWS
+         just ops aws templates           Compile the CloudFormation templates.
+
+       Ops › AWS › Data
+         just ops aws data sync [app]     Copy the data from another app.
 
      Tools ──────────────────────────────────────────────────────────────────────────
        just help [command]                List every command, or explain one.
      ```
 
-     The top-level commands come first, then one section per menu, then `Tools`
-     with `just help`. A group heading is indented two spaces and its commands
-     four. Ungrouped commands of a menu follow its rule directly, indented two
-     spaces. Mark a new command with a `+` in the first column of its line.
+     The top-level commands come first, then one section per heading of the
+     overview, then `Tools` with `just help`. A menu is named below its heading,
+     indented two spaces, and a group of the menu follows the name after `›`.
+     Their commands are indented four spaces. Mark a new command with a `+` in the first column of its line.
      Below the listing, say in one line what bare `just` and `just help` will
      show and how many lines the listing has. If bare `just` will show the
      compact overview, print that overview below the listing as well, as
@@ -108,22 +111,30 @@ approved, implement the agreed changes and verify them.
 - Group related tasks by application or workflow. Prefer short paths. Keep
   genuinely project-wide commands at the top level. For example, `just test`
   makes sense there if it runs the whole project's tests.
-- Inside a menu, use group headings only where they help. Leave the commands of
-  a small menu ungrouped, as in `[load]`. A heading must say something the
-  menu name doesn't, so no `Dependencies` group in a `deps` menu. Group a
-  larger menu by purpose, as in `[Build.html]` and `[Checks.links]`. Nest
-  groups, as in `[AWS.Data.sync]`, only if one level isn't enough. See the
+- Inside a menu, every part of a table's name is a word I type, in lowercase:
+  `[AWS.templates]` is `just ops aws templates`, and `AWS` is also the
+  heading of that group in the help. So use a group only where the extra word
+  makes the command clearer. Leave the commands of a small menu ungrouped, as
+  in `[load]`. A group must say something the menu name doesn't, so no
+  `Dependencies` group in a `deps` menu. Group a larger menu by what the
+  commands act on, as in `[Build.html]` and `[Build.pdf]`. Nest groups, as
+  in `[AWS.Data.sync]`, only if one level isn't enough. A name is a single
+  word without spaces. See the
   README section
   [Group commands or leave them ungrouped](https://github.com/bartTC/just-more/blob/main/README.md#group-commands-or-leave-them-ungrouped).
-- List every menu in the default recipe, as in `[Development.test]`,
-  `[Data.db]` and `[Operations.ops]`, each with a one-line `help`. These
-  headings and the order of the entries structure the compact overview. The
-  expanded listing ignores them. Group the menus by area of work and order
-  them as you would explain the project to a new developer. A heading needs
-  at least two menus. With three menus or fewer, use one heading that names
-  what they share, or none, as in `[docs]`, which puts the menus next to the
-  top-level commands. Never use a catch-all heading such as `Menus` or
-  `Commands`.
+- Put Just's own attribute `[group("Name")]` above each menu, as in
+  `[group("Development")]` above `test` and `[group("Operations")]` above
+  `ops`, and a one-line comment above the recipe as its summary. The groups
+  are the headings of both listings, and `just --list` shows them too. The
+  recipes are listed in the order of the Justfile. Group the menus by area of
+  work and order them as you would explain the project to a new developer. A
+  heading needs at least two menus. With three menus or fewer, use one
+  heading that names what they share, or none, which puts the menus next to
+  the top-level commands. Never use a catch-all heading such as `Menus` or
+  `Commands`. An ordinary recipe can have a group as well. Use that only
+  where it clearly belongs to one area. Give a menu a `label` at the top of
+  its body where the capitalised recipe name reads badly as a heading, as in
+  `label = "Database"` for `db`.
 - Rewrite the help of every command so it reads well in the listing. `help`
   is ideally a single line of 80 characters at most. It can be longer and
   can have paragraphs, but put what doesn't fit into `long_help` instead.
@@ -149,9 +160,8 @@ approved, implement the agreed changes and verify them.
   `[script("just-more", "--overview")]` there. In both cases add the README's `help`
   recipe, which takes `*args` and runs `@just default help "$@"`, so `just help`
   lists every command and `just help <command>` explains one.
-- just-more needs its recipe named `default` in every project. Without it
-  `just help <command>` explains nothing and the overview has no menu
-  summaries. If an existing `default` or `help` recipe only lists the recipes,
+- just-more needs its recipe named `default` in every project, with an
+  empty body. Without it `just help <command>` explains nothing. If an existing `default` or `help` recipe only lists the recipes,
   as `just --list` does, replace it and give it a row in the old-to-new table.
   If bare `just` runs a real task today, such as a build, don't decide that
   for me. If the task is the recipe named `default`, rename it after what it
@@ -194,7 +204,7 @@ Use literal TOML in a just-more script recipe. This example shows how to move
 [positional-arguments]
 [script("just-more")]
 myapp *args:
-    [Checks.test]
+    [test]
     recipe = "_myapp_test"
     help = "Run the MyApp tests."
 
@@ -203,10 +213,10 @@ _myapp_test:
     @echo "Running the MyApp tests"
 ```
 
-- The group heading (`Checks`) is for display. Users type `just myapp test`.
-  Without a group, the table is just `[test]`.
-  Keep command paths unique within each menu. For multi-word paths, quote the
-  command name as in `[Build."build html"]`.
+- Users type `just myapp test`. In a group, the table is `[Checks.test]`
+  and the command `just myapp checks test`. Write each word of a command as
+  its own table, as in `[Build.html]` for `build html`. A quoted name with
+  a space is an error.
 - Apply only approved renames. Mark implementation recipes `[private]` and
   prefix their names with the menu name as shown above. Private recipes remain
   callable by their exact names. Renaming `test` to `_myapp_test` is what
@@ -221,8 +231,9 @@ _myapp_test:
   `long_help` where needed. Use `flags` only for valid suggestions.
 - Check command collisions, including longer paths that could consume existing
   argument values. A menu reads `help` as its first word as a request for help. A variadic menu can also
-  consume a following recipe in a chained call. Where supported, an entry like
-  `[Tests.""]` can keep bare `just test` runnable alongside `just test unit`.
+  consume a following recipe in a chained call. `recipe` and
+  `help` at the top of a menu, above its first table, keep bare `just test`
+  runnable alongside `just test unit`.
   Check the original behavior first.
 - For an approved split, keep shared settings, variables, the default view and
   imports in the root Justfile. Use lines like `import 'Just/Justfile.docs'`. Put
@@ -231,7 +242,7 @@ _myapp_test:
   introduce module prefixes just to split files.
 - Add the just-more `default` and `help` recipes and set what bare `just`
   does exactly as the proposal said. Keep an existing `completions` recipe
-  unless a change was approved. Follow the README for the default recipe, menu summaries and optional
+  unless a change was approved. Follow the README for the default recipe, the groups and optional
   completions. Never install shell completions globally as part of this setup.
 - Update the agreed documentation and callers. Keep the diff focused.
 

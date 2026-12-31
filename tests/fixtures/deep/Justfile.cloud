@@ -1,17 +1,19 @@
+# Manage cloud releases.
+[group("Services")]
 [positional-arguments]
 [script("just-more")]
 cloud *args:
-    [Deploy.deploy]
+    [deploy]
     recipe = "_echo deploy"
     args = "[filters...]"
     help = "Deploy all regions."
 
-    [Deploy."deploy region eu"]
+    [deploy.region.eu]
     recipe = "_echo eu"
     help = "Deploy Europe."
     long_help = "Deploy to all European regions, or choose a specific environment below."
 
-    [Deploy."deploy region eu blue publish"]
+    [deploy.region.eu.blue.publish]
     recipe = "_echo publish"
     flags = ["fast", "dry-run"]
     help = """
@@ -20,26 +22,26 @@ cloud *args:
     This operation keeps the previous release available for immediate rollback.
     """
 
-    [Deploy."deploy region eu blue publish preview"]
+    [deploy.region.eu.blue.publish.preview]
     recipe = "_echo 'preview only'"
     args = "<name>"
     help = "Preview a release."
     long_help = "Preview the named release in the blue environment without changing the version users see."
 
-    [Reports."deploy region eu blue status"]
+    [deploy.region.eu.blue.status]
     recipe = "_echo status"
     args = "[short|full]"
     help = "Show deployment status."
 
-    [Reports."deploy region eu blueberry list"]
+    [deploy.region.eu.blueberry.list]
     recipe = "_echo berries"
     help = "List another environment."
 
-    [Reports."deploy region us status"]
+    [deploy.region.us.status]
     recipe = "_echo us"
     help = "Show US status."
 
-    [Reports.version]
+    [version]
     recipe = "_echo version"
     args = "<number>"
     shorthand = 'v\d+\.\d+'

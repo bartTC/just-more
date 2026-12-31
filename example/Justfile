@@ -14,9 +14,11 @@
 #   just links                    Check the project links.
 #   just test                     Run the tests.
 #
-# Release ────────────────────────────────────────────────────────────────────────
+# Development ────────────────────────────────────────────────────────────────────
 #   just docs    4 commands       Build and check the manual.
-#   just deploy  3 commands       Preview a deployment.
+#
+# Operations ─────────────────────────────────────────────────────────────────────
+#   just deploy  5 commands       Preview a deployment.
 #   just ops     3 commands       Operate the cloud setup.
 #
 # Tools ──────────────────────────────────────────────────────────────────────────
@@ -34,68 +36,46 @@
 #   just links                         Check the project links.
 #   just test                          Run the tests.
 #
-# Docs ───────────────────────────────────────────────────────────────────────────
+# Development ────────────────────────────────────────────────────────────────────
 #
-#   Build
+#   Docs › Build
 #     just docs build html             Build the HTML manual.
 #     just docs build pdf              Build the PDF manual.
 #
-#   Checks
+#   Docs › Check
 #     just docs check <chapter>        Check a chapter by name.
 #     just docs check links            Check all links in the manual.
 #
-# Deploy ─────────────────────────────────────────────────────────────────────────
+# Operations ─────────────────────────────────────────────────────────────────────
 #
-#   Environments
+#   Deploy
+#     just deploy status               Show which release runs where.
 #     just deploy staging              Deploy to staging.
+#
+#   Deploy › Production
+#     just deploy production status    Show the production release.
 #     just deploy production prepare   Prepare the production release.
 #     just deploy production publish   Publish the production release.
 #
-# Ops ────────────────────────────────────────────────────────────────────────────
-#   just ops status                    Show the state of all apps.
+#   Ops
+#     just ops status                  Show the state of all apps.
 #
-#   AWS
-#     just ops templates               Compile the CloudFormation templates.
+#   Ops › AWS
+#     just ops aws templates           Compile the CloudFormation templates.
 #
-#   AWS › Data
-#     just ops sync [source] [dest]    Copy the data between apps.
+#   Ops › AWS › Data
+#     just ops aws data sync [app]     Copy the data from another app.
 #
 # Tools ──────────────────────────────────────────────────────────────────────────
 #   just help [command]                List every command, or explain one.
 #   just completions <fish|zsh>        Print or install shell completions.
 
-[default]
-[private]
-[positional-arguments]
-[script("just-more", "--overview")]
-default *args:
-    [Release.docs]
-    recipe = "docs"
-    help = "Build and check the manual."
-
-    [Release.deploy]
-    recipe = "deploy"
-    help = "Preview a deployment."
-
-    [Release.ops]
-    recipe = "ops"
-    help = "Operate the cloud setup."
-
-[positional-arguments]
-help *args:
-    @just default help "$@"
-
-[positional-arguments]
-completions *args:
-    @just default --completions "$@"
+# Ordinary recipes
+# ----------------
 
 # Compile the project.
 build:
     @echo "Building project"
-
-# Run the tests.
-test:
-    @echo "Running tests"
 
 # Remove build artifacts.
 clean:
@@ -105,35 +85,41 @@ clean:
 links:
     @echo "Checking project links"
 
-# Preview a deployment.
+# Run the tests.
+test:
+    @echo "Running tests"
+
+# Overview, help and completions
+# -------------------------------
+
+# Bare `just` shows the overview. The recipe stays empty.
+[default]
+[private]
 [positional-arguments]
-[script("just-more")]
-deploy *args:
-    [Environments.staging]
-    recipe = "_deploy 'Deploying to staging'"
-    help = "Deploy to staging."
-
-    [Environments."production prepare"]
-    recipe = "_deploy 'Preparing production'"
-    help = "Prepare the production release."
-
-    [Environments."production publish"]
-    recipe = "_deploy 'Publishing to production'"
-    help = "Publish the production release."
+[script("just-more", "--overview")]
+default *args:
 
 [positional-arguments]
-_deploy action:
-    @echo "$1"
+help *args:
+    @just default help "$@"
+
+[positional-arguments]
+completions *args:
+    @just default --completions "$@"
+
+# Menus
+# -----
 
 # Build and check the manual.
+[group("Development")]
 [positional-arguments]
 [script("just-more")]
 docs *args:
-    [Build."build html"]
+    [Build.html]
     recipe = "_render html"
     help = "Build the HTML manual."
 
-    [Build."build pdf"]
+    [Build.pdf]
     recipe = "_render pdf"
     help = "Build the PDF manual."
     long_help = """
@@ -142,28 +128,44 @@ docs *args:
     To check for broken links first, run `just docs check links`.
     """
 
-    [Checks.check]
+    # `just docs check links` runs the command `links` below, not this one.
+    # For a chapter of that name, type `just docs check -- links`.
+    [Check]
     recipe = "_check"
     args = "<chapter>"
     help = "Check a chapter by name."
 
-    [Checks."check links"]
+    [Check.links]
     recipe = "_links"
     help = "Check all links in the manual."
 
-# A leading `_` hides the recipe from `just --list`.
-# You can still run `just _render pdf` directly.
-_render format:
-    @echo "Rendering {{format}}"
-
+# Preview a deployment.
+[group("Operations")]
 [positional-arguments]
-_check chapter:
-    @printf 'Checking %s\n' "$1"
+[script("just-more")]
+deploy *args:
+    [status]
+    recipe = "_deploy status all"
+    help = "Show which release runs where."
 
-_links:
-    @echo "Checking links"
+    [staging]
+    recipe = "_deploy release staging"
+    help = "Deploy to staging."
+
+    [Production.status]
+    recipe = "_deploy status production"
+    help = "Show the production release."
+
+    [Production.prepare]
+    recipe = "_deploy prepare production"
+    help = "Prepare the production release."
+
+    [Production.publish]
+    recipe = "_deploy publish production"
+    help = "Publish the production release."
 
 # Operate the cloud setup.
+[group("Operations")]
 [positional-arguments]
 [script("just-more")]
 ops *args:
@@ -177,8 +179,27 @@ ops *args:
 
     [AWS.Data.sync]
     recipe = "_ops sync"
-    args = "[source] [dest]"
-    help = "Copy the data between apps."
+    args = "[app]"
+    help = "Copy the data from another app."
+
+# Private recipes the menus run
+# -----------------------------
+
+# A leading `_` hides the recipe from `just --list`.
+# You can still run `just _render pdf` directly.
+_render format:
+    @echo "Rendering {{format}}"
+
+[positional-arguments]
+_check chapter:
+    @printf 'Checking %s\n' "$1"
+
+_links:
+    @echo "Checking links"
+
+[positional-arguments]
+_deploy action environment:
+    @echo "Running deploy $1 for $2"
 
 [positional-arguments]
 _ops *args:

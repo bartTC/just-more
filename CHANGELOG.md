@@ -7,6 +7,44 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Headings come from Just's own `[group("Name")]` attribute on a recipe, a
+  menu or an ordinary one. `just`, `just help`, the tree and `just --list`
+  show the same headings. A recipe without a group is listed first, without
+  a heading.
+- A group or a menu runs a command under its own name when its fields stand
+  next to its tables: `recipe` and `help` at the top of the menu `test` run
+  as `just test`, and in `[Check]` above `[Check.links]` as
+  `just docs check`.
+- `label` at the top of a menu sets its heading in `just help`, such as
+  `label = "Database"` for a recipe named `db`.
+
+### Changed
+
+- Every part of a table's name is a word of the command, typed in lowercase.
+  `[AWS.console]` in the menu `ops` is `just ops aws console` under the
+  heading `AWS`. Until now a group was only a heading and the command was
+  `just ops console`. Remove a group to keep a command as short as before.
+- The `default` recipe has no body. A menu in it is an error that names the
+  replacement: `[group("Name")]` above each recipe. The summary of a menu is
+  the comment above its recipe.
+- Recipes are listed in the order of the Justfile and no longer by name.
+- `just help` shows the headings of the overview. A heading such as
+  `Operations` has the rule, and the menus below it are named in bold:
+  `Ops`, then `Ops › AWS` for a group of that menu. Their commands are
+  indented four spaces. A menu without a heading still has a rule of its own.
+- The tree nests the commands of a menu by their words.
+
+### Removed
+
+- Names with a space, such as `[Build."build html"]`. Write `[Build.html]`.
+  The error names the replacement.
+- The empty table name for a menu's own command, `[Tests.""]`. Put its
+  fields at the top of the menu.
+- The heading `Menus` for menus that the default recipe didn't list. They
+  are listed without a heading unless they have a group.
+
 ## [0.6.0] - 2026-12-31
 
 ### Added

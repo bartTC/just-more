@@ -21,6 +21,7 @@ db *args:
 
 /// The README and the example Justfile show this menu. Keep them in step.
 const OPS: &str = r#"# Operate the cloud setup.
+[group("Operations")]
 [positional-arguments]
 [script("just-more")]
 ops *args:
@@ -34,8 +35,8 @@ ops *args:
 
     [AWS.Data.sync]
     recipe = "_ops sync"
-    args = "[source] [dest]"
-    help = "Copy the data between apps."
+    args = "[app]"
+    help = "Copy the data from another app."
 "#;
 
 const OTHERS: &str = r#"
@@ -44,9 +45,6 @@ const OTHERS: &str = r#"
 [positional-arguments]
 [script("just-more")]
 default *args:
-    [tools]
-    recipe = "tools"
-    help = "Listed next to the ordinary recipes."
 
 # Run every test.
 test:
@@ -55,6 +53,9 @@ test:
 [positional-arguments]
 [script("just-more")]
 tools *args:
+    recipe = "_ops own"
+    help = "Run by the menu itself."
+
     [Network.Only.ping]
     recipe = "_ops ping"
     help = "Ping the apps."
@@ -63,12 +64,6 @@ tools *args:
     recipe = "_ops late"
     help = "Declared after a group."
 
-    [Empty]
-
-    [Own.""]
-    recipe = "_ops own"
-    help = "Run by the menu itself."
-
 [positional-arguments]
 _db *args:
     @echo "db $@"
@@ -76,6 +71,60 @@ _db *args:
 [positional-arguments]
 _ops *args:
     @echo "ops $@"
+"#;
+
+/// Two menus and two recipes whose headings come from `label` and `[group]`.
+/// Recipes are written out of alphabetical order.
+const CHECKS: &str = r#"[positional-arguments]
+[script("just-more")]
+default *args:
+
+[positional-arguments]
+[script("just-more")]
+db *args:
+    label = "Database"
+
+    [load]
+    recipe = "_db"
+    help = "Load the dump."
+
+# Write the notes.
+zeta:
+    @echo zeta
+
+# Print the notes.
+alpha:
+    @echo alpha
+
+# Lint the code.
+[group("Checks")]
+lint:
+    @echo lint
+
+# Check things.
+[group("Checks")]
+[positional-arguments]
+[script("just-more")]
+check *args:
+    label = "Quality"
+    recipe = "_check"
+    help = "Run every check."
+
+    [links]
+    recipe = "_links"
+    help = "Check the links."
+
+[positional-arguments]
+_check:
+    @echo check
+
+[positional-arguments]
+_links:
+    @echo links
+
+[positional-arguments]
+_db *args:
+    @echo "db $@"
 "#;
 
 fn project() -> TempDir {
@@ -105,17 +154,23 @@ fn readme_and_example_show_the_tested_menu() {
 }
 
 #[test]
-fn commands_run_whatever_their_group() {
+fn commands_run_through_the_words_of_their_tables() {
     let dir = project();
     assert_eq!(just(&dir, &["db", "load", "a.sql"]), "db load a.sql\n");
     assert_eq!(just(&dir, &["ops", "status"]), "ops status\n");
-    assert_eq!(just(&dir, &["ops", "templates"]), "ops templates\n");
-    assert_eq!(just(&dir, &["ops", "sync", "a", "b"]), "ops sync a b\n");
-    // Group names are for display and never part of the command.
+    assert_eq!(just(&dir, &["ops", "aws", "templates"]), "ops templates\n");
     assert_eq!(
-        invoke(&dir, &["ops", "AWS", "templates"]).status.code(),
-        Some(2)
+        just(&dir, &["ops", "aws", "data", "sync", "a"]),
+        "ops sync a\n"
     );
+    assert_eq!(
+        just(&dir, &["tools", "network", "only", "ping"]),
+        "ops ping\n"
+    );
+    // A group is typed as its lowercase word. Its heading is not part of the command.
+    for args in [&["ops", "templates"][..], &["ops", "AWS", "templates"]] {
+        assert_eq!(invoke(&dir, args).status.code(), Some(2), "{args:?}");
+    }
 }
 
 #[test]
@@ -130,55 +185,63 @@ fn a_menu_without_groups_lists_its_commands_without_a_heading() {
            just db dump          Write the database to a file.\n"
     );
     let expanded = just(&dir, &["default", "--expanded"]);
-    let db = expanded.split("\nDb ─").nth(1).unwrap();
-    assert!(db.contains("─\n  just db load [file] "), "{expanded}");
-    // Ordinary recipes stay ahead of a menu listed without a group.
+    // Without a heading the menu keeps its own rule line, and its commands follow directly.
+    assert!(
+        expanded.contains("\nDb ─") && expanded.contains("─\n  just db load [file] "),
+        "{expanded}"
+    );
+    // Ordinary recipes stay ahead of a menu listed without a heading, which gets the rule.
     assert!(expanded.find("just test").unwrap() < expanded.find("Tools ─").unwrap());
+    assert!(expanded.contains("─\n  just tools "), "{expanded}");
 }
 
 #[test]
-fn nested_groups_share_one_heading() {
+fn nested_groups_show_their_path_under_the_heading() {
     let dir = project();
     let menu = just(&dir, &["ops"]);
     let lines: Vec<_> = menu.lines().filter(|l| !l.is_empty()).collect();
     assert!(lines[2].starts_with("  just ops status "), "{menu}");
     assert!(lines[3].starts_with("AWS ─"), "{menu}");
+    assert!(lines[4].starts_with("  just ops aws templates "), "{menu}");
     assert!(lines[5].starts_with("AWS › Data ─"), "{menu}");
     assert!(
-        lines[6].starts_with("  just ops sync [source] [dest]"),
+        lines[6].starts_with("  just ops aws data sync [app]"),
         "{menu}"
     );
 
     let expanded = just(&dir, &["default", "--expanded"]);
-    assert!(expanded.contains("\n  just ops status "), "{expanded}");
+    assert!(expanded.contains("Operations ─"), "{expanded}");
     assert!(
-        expanded.contains("\n  AWS\n    just ops templates "),
+        expanded.contains("\n  Ops\n    just ops status "),
         "{expanded}"
     );
     assert!(
-        expanded.contains("\n  AWS › Data\n    just ops sync [source] [dest] "),
+        expanded.contains("\n  Ops › AWS\n    just ops aws templates "),
+        "{expanded}"
+    );
+    assert!(
+        expanded.contains("\n  Ops › AWS › Data\n    just ops aws data sync [app] "),
+        "{expanded}"
+    );
+    // A group of a menu listed without a heading keeps its own name.
+    assert!(
+        expanded.contains("\n  Network › Only\n    just tools network only ping "),
         "{expanded}"
     );
 }
 
 #[test]
-fn the_tree_nests_the_groups() {
+fn the_tree_nests_the_words_of_each_menu() {
     let dir = project();
     let tree = just(&dir, &["default", "--tree"]);
     let expected = [
-        "    ├── just db",
-        "    │   ├── load [file]",
-        "    │   └── dump",
-        "    └── just ops",
-        "        ├── status",
-        "        └── AWS",
-        "            ├── templates",
-        "            └── Data",
-        "                └── sync [source] [dest]",
+        "├── just db\n│   ├── load [file]\n│   └── dump",
+        "├── just tools\n│   ├── late\n│   └── network only ping",
+        "└── Operations\n    └── just ops\n        ├── status\n        └── aws\n            ├── templates\n            └── data sync [app]",
     ];
-    assert!(tree.contains(&expected.join("\n")), "{tree}");
-    // A group that only holds the menu's own command has nothing to show.
-    assert!(!tree.contains("Own"), "{tree}");
+    for part in expected {
+        assert!(tree.contains(part), "{tree}");
+    }
 }
 
 #[test]
@@ -187,7 +250,9 @@ fn help_finds_a_nested_group_by_name_or_path() {
     let data = just(&dir, &["ops", "help", "data"]);
     assert!(data.contains("AWS › Data ─"), "{data}");
     assert!(!data.contains("templates"), "{data}");
-    assert_eq!(just(&dir, &["ops", "help", "aws", "data"]), data);
+    let path = just(&dir, &["ops", "help", "aws", "data"]);
+    assert!(path.contains("AWS › Data ─"), "{path}");
+    assert!(!path.contains("templates"), "{path}");
 
     let aws = just(&dir, &["ops", "help", "AWS"]);
     assert!(aws.contains("templates") && aws.contains("sync"), "{aws}");
@@ -199,25 +264,22 @@ fn help_finds_a_nested_group_by_name_or_path() {
 }
 
 #[test]
-fn ungrouped_commands_come_first_and_empty_groups_leave_no_heading() {
+fn ungrouped_commands_come_first_and_the_menus_own_help_describes_it() {
     let dir = project();
     let menu = just(&dir, &["tools", "help"]);
     assert!(
         menu.find("just tools late").unwrap() < menu.find("Network › Only").unwrap(),
         "{menu}"
     );
-    assert!(
-        !menu.contains("Network ─") && !menu.contains("Empty"),
-        "{menu}"
-    );
-    // The default menu's own commands join the ordinary recipes.
+    assert!(menu.contains("Run by the menu itself."), "{menu}");
+    // Without a comment above it, the menu's own command describes it in the overview.
     let overview = just(&dir, &["default", "--overview"]);
     assert!(
-        overview.starts_with("just <command> [arguments]\n\n  just test"),
+        overview.find("just test").unwrap() < overview.find("just tools").unwrap(),
         "{overview}"
     );
     assert!(
-        overview.contains("Listed next to the ordinary recipes."),
+        overview.contains("just tools  3 commands   Run by the menu itself."),
         "{overview}"
     );
 }
@@ -230,5 +292,41 @@ fn a_value_outside_a_command_is_rejected() {
     fs::write(dir.path().join("Justfile"), menu).unwrap();
     let out = just_at(dir.path()).args(["db", "x"]).output().unwrap();
     assert!(!out.status.success());
-    assert!(String::from_utf8_lossy(&out.stderr).contains("Expected a table for \"title\""));
+    assert!(
+        String::from_utf8_lossy(&out.stderr)
+            .contains("the menu's own command: unknown field `title`")
+    );
+}
+
+#[test]
+fn groups_and_labels_set_the_headings() {
+    let dir = tempdir().unwrap();
+    fs::write(dir.path().join("Justfile"), CHECKS).unwrap();
+    let expanded = just(&dir, &["default", "--expanded"]);
+    // A menu's label replaces its recipe name as the heading. Its group keeps the Checks heading.
+    assert!(expanded.contains("Database ─"), "{expanded}");
+    assert!(expanded.contains("Checks ─"), "{expanded}");
+    assert!(
+        expanded.contains("\n  Quality\n    just check "),
+        "{expanded}"
+    );
+    assert!(
+        expanded.contains("    just check links   Check the links."),
+        "{expanded}"
+    );
+    assert!(expanded.contains("  just lint "), "{expanded}");
+    assert_eq!(just(&dir, &["check"]), "check\n");
+    assert_eq!(just(&dir, &["check", "links"]), "links\n");
+    assert_eq!(just(&dir, &["lint"]), "lint\n");
+}
+
+#[test]
+fn recipes_keep_the_order_of_the_justfile() {
+    let dir = tempdir().unwrap();
+    fs::write(dir.path().join("Justfile"), CHECKS).unwrap();
+    let overview = just(&dir, &["default", "--overview"]);
+    assert!(
+        overview.find("just zeta").unwrap() < overview.find("just alpha").unwrap(),
+        "{overview}"
+    );
 }

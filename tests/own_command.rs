@@ -10,7 +10,6 @@ const TEST: &str = r#"# Run every test.
 [positional-arguments]
 [script("just-more")]
 test *args:
-    [Tests.""]
     recipe = "_test"
     help = "Run every test."
 
@@ -25,28 +24,25 @@ mod tools
 [positional-arguments]
 [script("just-more", "--overview")]
 default *args:
-    [Menus.docs]
-    recipe = "docs"
-    help = "Build and check the manual."
 
 [positional-arguments]
 [script("just-more")]
 check *args:
-    [Checks.""]
     recipe = "_check all"
     args = "[path]"
     flags = ["fast"]
     help = "Check everything."
     long_help = "Check everything, or only one path."
 
-    [Checks.types]
+    [types]
     recipe = "_check types"
     help = "Check the types."
 
+# Build and check the manual.
 [positional-arguments]
 [script("just-more")]
 docs *args:
-    [Build.build]
+    [Build]
     recipe = "_render"
     help = "Build the manual."
 
@@ -123,7 +119,7 @@ fn menu_with_only_its_own_command_is_listed_like_a_recipe() {
     assert_eq!(overview.matches("command").count(), 4, "{overview}");
     let tree = just(&dir, &["default", "--tree"]);
     assert!(
-        tree.starts_with("just\n├── just test  Run every test.\n├── Menus\n"),
+        tree.starts_with("just\n├── just test  Run every test.\n├── just check [fast] [path]\n"),
         "{tree}"
     );
     let expanded = just(&dir, &["default", "--expanded"]);
@@ -150,12 +146,10 @@ fn own_command_runs_beside_subcommands() {
     assert!(help.starts_with("just check [command] [arguments]\n"));
     assert!(help.contains("  just check [fast] [path]   Check everything, or only one path."));
     let expanded = just(&dir, &["default", "--expanded"]);
-    assert!(expanded.contains("    just check [fast] [path]   Check everything.\n"));
+    assert!(expanded.contains("  just check [fast] [path]   Check everything.\n"));
     let tree = just(&dir, &["default", "--tree"]);
     assert!(
-        tree.contains(
-            "│   └── just check [fast] [path]\n│       └── Checks\n│           └── types\n└── Modules\n"
-        ),
+        tree.contains("├── just check [fast] [path]\n│   └── types\n"),
         "{tree}"
     );
 }

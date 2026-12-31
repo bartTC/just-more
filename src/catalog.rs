@@ -1,7 +1,8 @@
 //! Build a shared view of the Justfile for help, the tree and completions.
 //!
-//! The JSON dump describes recipes and module contents. Projects with modules
-//! also need `just --summary` to identify paths visible from the project root.
+//! The JSON dump describes recipes and module contents. `just --summary`
+//! adds the order of the recipes in the Justfile and the paths visible from
+//! the project root.
 
 use crate::{Entry, Menu, Result};
 use indexmap::IndexMap;
@@ -69,12 +70,21 @@ impl Recipe {
         })
     }
 
-    /// Reconstruct a menu from the literal lines in the dump.
+    /// Name the heading this recipe is listed under, from Just's own
+    /// `[group("Name")]` attribute. Of several groups the first one counts.
+    fn group(&self) -> &str {
+        self.attributes
+            .iter()
+            .find_map(|a| a["group"].as_str())
+            .unwrap_or_default()
+    }
+
+    /// Reconstruct a menu and its label from the literal lines in the dump.
     ///
     /// Restoring line breaks preserves multiline descriptions. A malformed
     /// line, an unevaluated expression or invalid TOML stops discovery without
     /// having to run the recipe.
-    fn menu(&self) -> Result<Menu> {
+    fn menu(&self) -> Result<(Menu, String)> {
         let mut body = String::new();
         for line in &self.body {
             for part in line.as_array().ok_or("Expected a recipe line")? {
@@ -87,10 +97,11 @@ impl Recipe {
 
     /// Classify a menu and describe the command it runs under its own name.
     ///
-    /// That command supplies the usage, and the description when neither the
-    /// recipe's comment nor the default menu provides one.
+    /// That command supplies the usage, and the description when the recipe
+    /// has no comment.
     fn branch(&self, entry: &mut Entry) -> Result<Branch> {
-        let menu = self.menu()?;
+        let (menu, label) = self.menu()?;
+        entry.label = label;
         let Some(root) = crate::root(&menu) else {
             return Ok(Branch::Menu(menu));
         };
@@ -217,7 +228,7 @@ impl Recipes {
     fn find_menu<'a>(&'a self, name: &str, menu: &Menu, matches: &mut Vec<&'a str>) {
         if let Some(recipe) = self.recipes.get(name)
             && recipe.is_menu()
-            && recipe.menu().as_ref().ok() == Some(menu)
+            && recipe.menu().ok().as_ref().map(|(found, _)| found) == Some(menu)
         {
             matches.push(&self.module_path);
         }
@@ -262,68 +273,57 @@ impl Recipes {
         self.recipes.values().any(Recipe::is_menu) || self.modules.values().any(Self::has_menu)
     }
 
-    /// Resolve public module paths before building the project overview.
+    /// Resolve the order of the recipes and the public module paths before
+    /// building the project overview.
     ///
-    /// The dump omits module visibility. Each path in `just --summary` exposes
-    /// all its ancestor modules, even when only a deeply nested recipe is
-    /// public. A supplied root menu takes precedence over the dumped default.
-    pub fn catalog(&self, root: Option<Menu>) -> Result<Catalog> {
+    /// The dump sorts recipes by name and omits module visibility.
+    /// `just --summary --unsorted` lists the public recipes as the Justfile
+    /// orders them. Each of its paths exposes all its ancestor modules, even
+    /// when only a deeply nested recipe is public.
+    pub fn catalog(&self) -> Result<Catalog> {
+        let paths = String::from_utf8(Self::just(&["--summary", "--unsorted"])?)?;
+        let order: Vec<_> = paths.split_whitespace().collect();
         let mut public = HashSet::new();
-        if !self.modules.is_empty() {
-            let paths = String::from_utf8(Self::just(&["--summary"])?)?;
-            for path in paths.split_whitespace() {
-                public.extend(path.match_indices("::").map(|(i, _)| path[..i].to_owned()));
-            }
+        for path in &order {
+            public.extend(path.match_indices("::").map(|(i, _)| path[..i].to_owned()));
         }
-        self.collect(root, &public)
+        self.collect(&order, &public)
     }
 
-    /// Merge one module's configured menus with its public recipes and children.
+    /// Merge one module's public recipes, aliases and child modules.
     ///
-    /// Explicit entries keep their order and wording and reserve both their
-    /// public names and targets to avoid duplicates. Missing or unreadable
-    /// menus fail the whole catalog. Ordinary recipes appear first, followed
-    /// by the grouped entries.
-    fn collect(&self, root: Option<Menu>, public: &HashSet<String>) -> Result<Catalog> {
-        let config = self.recipes.get("default").filter(|r| r.is_menu());
-        let overview = match (root, config) {
-            (Some(menu), _) => menu,
-            (None, Some(recipe)) => recipe.menu()?,
-            _ => Menu::new(),
+    /// Recipes keep the order of the Justfile. One without a group comes
+    /// first, next to the others without a heading. The rest follow under
+    /// the name of their group, whether they are menus or ordinary recipes.
+    /// An unreadable menu fails the whole catalog.
+    fn collect(&self, order: &[&str], public: &HashSet<String>) -> Result<Catalog> {
+        let mut catalog = Catalog::default();
+        catalog.overview.insert(String::new(), IndexMap::new());
+        let position = |name: &str| {
+            let path = format!("{}::{name}", self.module_path);
+            order
+                .iter()
+                .position(|p| *p == path.trim_start_matches("::"))
         };
-        let mut catalog = Catalog {
-            overview,
-            ..Catalog::default()
-        };
-        let mut configured = HashSet::new();
-        for (name, entry) in catalog.overview.values_mut().flatten() {
-            configured.insert(name.clone());
-            configured.insert(entry.recipe.clone());
-            let recipe = self
-                .recipes
-                .get(&entry.recipe)
-                .ok_or_else(|| format!("Missing menu: {}", entry.recipe))?;
-            catalog.branches.insert(name.clone(), recipe.branch(entry)?);
-        }
+        let mut recipes: Vec<_> = self.recipes.iter().collect();
+        recipes.sort_by_key(|(name, _)| position(name).unwrap_or(usize::MAX));
 
-        let mut plain = IndexMap::new();
         let mut tools = IndexMap::new();
-        for (name, recipe) in &self.recipes {
-            if recipe.private
-                || (name == "default" && config.is_some())
-                || configured.contains(name)
-            {
+        for (name, recipe) in recipes {
+            if name == "default" && recipe.is_menu() {
+                if !recipe.body.is_empty() {
+                    return Err(crate::DEFAULT_MENU.into());
+                }
+                continue;
+            }
+            if recipe.private {
                 continue;
             }
             let mut entry = recipe.entry(name);
             if recipe.is_menu() {
                 entry.args.clear();
                 let branch = recipe.branch(&mut entry)?;
-                if matches!(branch, Branch::Command(_)) {
-                    plain.insert(name.clone(), entry);
-                } else {
-                    catalog.add("Menus", name, entry);
-                }
+                catalog.add(recipe.group(), name, entry);
                 catalog.branches.insert(name.clone(), branch);
                 continue;
             }
@@ -357,16 +357,10 @@ impl Recipes {
                     entry.args = "<fish|zsh>".into();
                     tools.insert(name.clone(), entry);
                 }
-                _ => {
-                    plain.insert(name.clone(), entry);
-                }
+                _ => catalog.add(recipe.group(), name, entry),
             }
         }
-        // The default menu can list commands without a group next to the recipes.
-        plain.extend(catalog.overview.shift_remove("").unwrap_or_default());
-        if !plain.is_empty() {
-            catalog.overview.shift_insert(0, String::new(), plain);
-        }
+        catalog.overview.retain(|_, entries| !entries.is_empty());
         for (name, alias) in &self.aliases {
             if name.starts_with('_')
                 || alias["attributes"]
@@ -398,7 +392,7 @@ impl Recipes {
             catalog.add("Modules", name, entry);
             catalog
                 .branches
-                .insert(name.clone(), Branch::Module(module.collect(None, public)?));
+                .insert(name.clone(), Branch::Module(module.collect(order, public)?));
         }
         for (name, entry) in tools {
             catalog.add("Tools", &name, entry);

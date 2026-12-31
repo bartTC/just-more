@@ -59,7 +59,7 @@ fn plain_recipes_and_nested_menus_share_the_example() {
     assert!(tree.starts_with("just\n├── just build "));
     for output in [&overview, &tree] {
         assert!(!output.contains("Recipes"));
-        assert!(output.find("just test").unwrap() < output.find("Release").unwrap());
+        assert!(output.find("just test").unwrap() < output.find("Development").unwrap());
         for name in ["build", "clean", "test", "links", "deploy", "docs"] {
             assert_eq!(
                 output.matches(&format!("just {name}")).count(),
@@ -76,7 +76,16 @@ fn plain_recipes_and_nested_menus_share_the_example() {
     assert_eq!(just(&["links"]), "Checking project links\n");
     assert_eq!(
         just(&["deploy", "production", "prepare"]),
-        "Preparing production\n"
+        "Running deploy prepare for production\n"
+    );
+    // The same word names a command on two levels.
+    assert_eq!(
+        just(&["deploy", "status"]),
+        "Running deploy status for all\n"
+    );
+    assert_eq!(
+        just(&["deploy", "production", "status"]),
+        "Running deploy status for production\n"
     );
     let production = just(&["deploy", "help", "production"]);
     assert!(production.contains("production publish"));
@@ -92,14 +101,14 @@ fn plain_recipes_and_nested_menus_share_the_example() {
 fn overview_aligns_command_counts_only_for_menus() {
     let overview = just(&["default", "--overview"]);
     assert!(overview.contains("  just docs    4 commands       Build and check the manual."));
-    assert!(overview.contains("  just deploy  3 commands       Preview a deployment."));
+    assert!(overview.contains("  just deploy  5 commands       Preview a deployment."));
     assert!(overview.contains("  just ops     3 commands       Operate the cloud setup."));
     assert_eq!(overview.matches(" commands ").count(), 3);
     assert!(
         overview.contains("  just completions <fish|zsh>   Print or install shell completions.")
     );
     assert_eq!(just(&[]), overview);
-    for args in [&["help"][..], &["docs"], &["default", "help", "Release"]] {
+    for args in [&["help"][..], &["docs"], &["default", "help", "Operations"]] {
         assert!(!just(args).contains("4 commands"));
     }
 }
@@ -123,13 +132,15 @@ fn overview_tree_and_group_help() {
     assert!(just(&[]).contains("just docs"));
     assert_eq!(just(&["help"]), just(&["default", "--expanded"]));
     let tree = just(&["default", "--tree"]);
-    assert!(tree.contains("build pdf"));
+    assert!(tree.contains("├── build\n│       │   ├── html\n│       │   └── pdf\n"));
     assert!(!tree.contains("_render"));
-    let menus = just(&["default", "help", "Release"]);
+    // A heading of the overview comes from `[group]` and answers in any case.
+    let menus = just(&["default", "help", "Operations"]);
+    assert_eq!(menus, just(&["default", "help", "operations"]));
     assert!(menus.contains("just deploy"));
+    assert!(!menus.contains("just docs"));
     assert!(!menus.contains("just test"));
-    let group = just(&["docs", "help", "checks"]);
-    assert_eq!(group, just(&["docs", "help", "Checks"]));
+    let group = just(&["docs", "help", "check"]);
     assert!(group.contains("check links"));
     assert!(!group.contains("build html"));
 }
@@ -231,13 +242,17 @@ fn expanded_lists_full_commands_and_only_short_descriptions() {
     assert_eq!(expanded, just(&["default", "help"]));
     assert!(expanded.starts_with("just <command> [arguments]\n\n  just build "));
     for text in [
-        "Docs ─",
-        "  Build\n",
+        "Development ─",
+        "  Docs › Build\n",
+        "  Docs › Check\n",
+        "Operations ─",
+        "  Deploy\n",
         "just docs build pdf",
         "Build the PDF manual.",
         "just docs check <chapter>",
         "just docs check links",
-        "Deploy ─",
+        "  Deploy › Production\n",
+        "  Ops › AWS › Data\n    just ops aws data sync [app] ",
         "just deploy production publish",
         "just completions <fish|zsh>",
     ] {
