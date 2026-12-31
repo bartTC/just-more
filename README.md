@@ -356,6 +356,39 @@ A menu with only this command is listed like an ordinary recipe, as
 runnable parent. `args` and `flags` then describe what bare `just check`
 accepts, and `just check -h` lists it with its subcommands.
 
+### Keep an old command name
+
+When a recipe moves into a menu, scripts, documentation and habits may still
+use its old name. A `just` alias for the private recipe keeps that name
+working next to the menu command.
+
+```justfile
+# Run the tests.
+[positional-arguments]
+[script("just-more")]
+test *args:
+    [Suites.py]
+    recipe = "_test_py"
+    args = "[args...]"
+    help = "Run the Python tests."
+
+alias pytest := _test_py
+
+# Run the Python tests.
+[private]
+[positional-arguments]
+_test_py *args:
+    @printf 'pytest %s\n' "$@"
+```
+
+`just pytest -k name` and `just test py -k name` run the same recipe with the
+same arguments. They differ in one point. The alias bypasses the menu, so
+`just pytest -h` passes `-h` on to pytest, while `just test py -h` shows the
+menu's help.
+
+The listings show public aliases in their own `Aliases` section. To keep an
+alias working but out of the listings, put `[private]` above it.
+
 ## Shell completions
 
 The `completions` recipe above uses the same tree as `just help`. If you

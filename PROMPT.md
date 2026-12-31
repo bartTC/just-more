@@ -61,7 +61,8 @@ approved, implement the agreed changes and verify them.
   Explain why the split helps. There is no fixed recipe count.
 - Flag each removed or repurposed command as a breaking change. List affected
   callers and how to migrate them, including CI. Mention that external callers
-  may also need updates. Offer temporary compatibility aliases or wrappers if
+  may also need updates. Offer compatibility aliases as in the README section
+  [Keep an old command name](https://github.com/bartTC/just-more/blob/main/README.md#keep-an-old-command-name) if
   needed, but leave them out of the recommended layout by default.
 - For a large migration or breaking changes in a Git repository, briefly
   suggest using a separate branch or worktree so I can review the changes
