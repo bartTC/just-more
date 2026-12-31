@@ -221,12 +221,16 @@ _deploy action:
 
 ### Add a default recipe
 
-If your project already defines `default`, `help` or `completions`, keep them
-and use the [standalone commands](#configure-what-bare-just-shows) instead.
-
 To get both listings in the screenshots, the compact overview from `just` and
-the expanded listing from `just help`, put this block at the top of a
-Justfile that has no `default`, `help` or `completions` recipes yet.
+the expanded listing from `just help`, put this block at the top of your
+Justfile. If it already has a `default` or `help` recipe that only lists the
+recipes, as `just --list` does, the block replaces it.
+
+If bare `just` runs a task for you today and you want to keep that, give the
+task's recipe a name other than `default`, put `[default]` on it and remove
+that line from the block. just-more needs the recipe named `default`, but
+`just` doesn't have to run it: `just help` and `just help docs build pdf`
+work either way.
 
 ```just
 [default]

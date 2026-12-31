@@ -93,7 +93,10 @@ approved, implement the agreed changes and verify them.
      four. Ungrouped commands of a menu follow its rule directly, indented two
      spaces. Mark a new command with a `+` in the first column of its line.
      Below the listing, say in one line what bare `just` and `just help` will
-     show and how many lines the listing has.
+     show and how many lines the listing has. If bare `just` will show the
+     compact overview, print that overview below the listing as well, as
+     `just-more --overview` will print it: the top-level commands, then the
+     headings with one line per menu, its number of commands and its summary.
   3. **Old to new.** A table with one row per renamed or removed command, ordered
      by menu. Sum up the unchanged commands in one line.
   4. **Decisions.** A few lines on what I have to decide or do myself: tools to
@@ -112,6 +115,15 @@ approved, implement the agreed changes and verify them.
   groups, as in `[AWS.Data.sync]`, only if one level isn't enough. See the
   README section
   [Group commands or leave them ungrouped](https://github.com/bartTC/just-more/blob/main/README.md#group-commands-or-leave-them-ungrouped).
+- List every menu in the default recipe, as in `[Development.test]`,
+  `[Data.db]` and `[Operations.ops]`, each with a one-line `help`. These
+  headings and the order of the entries structure the compact overview. The
+  expanded listing ignores them. Group the menus by area of work and order
+  them as you would explain the project to a new developer. A heading needs
+  at least two menus. With three menus or fewer, use one heading that names
+  what they share, or none, as in `[docs]`, which puts the menus next to the
+  top-level commands. Never use a catch-all heading such as `Menus` or
+  `Commands`.
 - Rewrite the help of every command so it reads well in the listing. `help`
   is ideally a single line of 80 characters at most. It can be longer and
   can have paragraphs, but put what doesn't fit into `long_help` instead.
@@ -136,11 +148,18 @@ approved, implement the agreed changes and verify them.
   more than 30 lines, it shows the compact overview: put
   `[script("just-more", "--overview")]` there. In both cases add the README's `help`
   recipe, which takes `*args` and runs `@just default help "$@"`, so `just help`
-  lists every command and `just help <command>` explains one. If
-  the project already has a `default` or `help` recipe, keep it unchanged and
-  propose the README's
-  [standalone commands](https://github.com/bartTC/just-more/blob/main/README.md#configure-what-bare-just-shows)
-  instead. List that under Decisions.
+  lists every command and `just help <command>` explains one.
+- just-more needs its recipe named `default` in every project. Without it
+  `just help <command>` explains nothing and the overview has no menu
+  summaries. If an existing `default` or `help` recipe only lists the recipes,
+  as `just --list` does, replace it and give it a row in the old-to-new table.
+  If bare `just` runs a real task today, such as a build, don't decide that
+  for me. If the task is the recipe named `default`, rename it after what it
+  does. Then ask me under Decisions which one I want: bare `just` shows the
+  listing, which is what you recommend, or it keeps running the task. For the
+  second, put `[default]` on the task's recipe and leave it off the just-more
+  recipe. `just help` works the same in both. Ask the same way about a `help`
+  recipe that prints its own text.
 - Decide separately how to organize the files. Keep small projects in one
   Justfile. For many commands across distinct areas, suggest one imported file per
   area, for example `Just/Justfile.mac`, `Just/Justfile.website` and
@@ -210,9 +229,9 @@ _myapp_test:
   each menu and its specific helpers together in the imported file. Imports share
   a namespace. Preserve existing native modules and optional imports. Don't
   introduce module prefixes just to split files.
-- Keep existing default, help and completions behavior unless a change was
-  approved. Set the listing for bare `just` and add the `help` recipe exactly as
-  the proposal said. Follow the README for the default recipe, menu summaries and optional
+- Add the just-more `default` and `help` recipes and set what bare `just`
+  does exactly as the proposal said. Keep an existing `completions` recipe
+  unless a change was approved. Follow the README for the default recipe, menu summaries and optional
   completions. Never install shell completions globally as part of this setup.
 - Update the agreed documentation and callers. Keep the diff focused.
 
